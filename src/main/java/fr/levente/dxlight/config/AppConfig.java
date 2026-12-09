@@ -27,9 +27,10 @@ public record AppConfig(
         boolean powerLimit,
         WireOrder wireOrder,
         Rgb staticColor,
-        StartupMode startupMode) {
+        StartupMode startupMode,
+        DaylightConfig daylight) {
 
-    public enum StartupMode { SYNC, STATIC, OFF }
+    public enum StartupMode { SYNC, STATIC, OFF, DAYLIGHT }
 
 
     /** {@code sync.display=-1} : suivre l'écran principal de Windows. */
@@ -37,12 +38,12 @@ public record AppConfig(
 
     public AppConfig withDisplayIndex(int index) {
         return new AppConfig(layout, index, captureMode, fps, maxSegments, maxSendFps, smoothing, brightness, saturation, blackThreshold,
-                darkFade, gamma, powerLimit, wireOrder, staticColor, startupMode);
+                darkFade, gamma, powerLimit, wireOrder, staticColor, startupMode, daylight);
     }
 
     public static AppConfig defaults() {
         return new AppConfig(LedLayout.defaultFor27Inch(), PRIMARY_DISPLAY, CaptureMode.AUTO, 30, SegmentEncoder.DEFAULT_MAX_SEGMENTS, ScreenSyncEngine.DEFAULT_MAX_SEND_FPS, 0.3, 1.0, 1.2, 15, 30, 2.2, true,
-                WireOrder.RGB, Rgb.fromHex("#0000FF"), StartupMode.SYNC);
+                WireOrder.RGB, Rgb.fromHex("#0000FF"), StartupMode.SYNC, DaylightConfig.defaults());
     }
 
     public ColorProcessor colorProcessor() {
@@ -59,16 +60,16 @@ public record AppConfig(
 
     public AppConfig withStaticColor(Rgb color) {
         return new AppConfig(layout, displayIndex, captureMode, fps, maxSegments, maxSendFps, smoothing, brightness, saturation, blackThreshold,
-                darkFade, gamma, powerLimit, wireOrder, color, startupMode);
+                darkFade, gamma, powerLimit, wireOrder, color, startupMode, daylight);
     }
 
     public AppConfig withBrightness(double value) {
         return new AppConfig(layout, displayIndex, captureMode, fps, maxSegments, maxSendFps, smoothing, value, saturation, blackThreshold,
-                darkFade, gamma, powerLimit, wireOrder, staticColor, startupMode);
+                darkFade, gamma, powerLimit, wireOrder, staticColor, startupMode, daylight);
     }
 
     public AppConfig withStartupMode(StartupMode mode) {
         return new AppConfig(layout, displayIndex, captureMode, fps, maxSegments, maxSendFps, smoothing, brightness, saturation, blackThreshold,
-                darkFade, gamma, powerLimit, wireOrder, staticColor, mode);
+                darkFade, gamma, powerLimit, wireOrder, staticColor, mode, daylight);
     }
 }

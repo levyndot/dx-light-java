@@ -78,9 +78,35 @@ Fichier : `%APPDATA%\dx-light-java\config.properties` (créé au premier lanceme
 | `color.powerLimit` | `true` | plafonne R+G+B à 255 par LED |
 | `color.wireOrder` | `RGB` | ordre des canaux du ruban |
 | `static.color` | `#0000FF` | couleur du mode fixe |
-| `startup.mode` | `SYNC` | mode au démarrage (`SYNC`, `STATIC`, `OFF`) |
+| `startup.mode` | `SYNC` | mode au démarrage (`SYNC`, `STATIC`, `OFF`, `DAYLIGHT`) |
 
 > `color.powerLimit` reproduit la protection du logiciel d'origine : 92 LED en blanc pur demandent bien plus que ce qu'un port USB peut fournir. Ne le désactivez qu'avec une alimentation adaptée (ou une luminosité réduite).
+
+## Mode « lumière du jour »
+
+Menu **Lumière du jour** : la bande suit la course du soleil, à la manière de f.lux, mais en reproduisant la couleur du ciel. Nuit bleue, aube orangée en bas et bleutée en haut, blanc en journée, coucher doré puis orangé, crépuscule violet, et retour au bleu de la nuit.
+
+- Les heures de lever, de midi solaire et de coucher sont **calculées localement** chaque jour (algorithme NOAA, précis à la minute près), à partir de `daylight.latitude` et `daylight.longitude`. Pas besoin d'Internet, et les horaires suivent les saisons.
+- Les couleurs se règlent avec `daylight.keyframes`, une liste de points clés `moment=horizon/ciel` séparés par `;` :
+  - `moment` : `lever`, `midi` ou `coucher`, avec un décalage en minutes (`lever-20`, `coucher+30`), ou une heure fixe (`22:30`) ;
+  - `horizon` : couleur du bas de l'écran ; `/ciel` (optionnel) : couleur du haut. Les côtés font le dégradé entre les deux.
+- Entre deux points clés, les couleurs passent progressivement de l'une à l'autre.
+- Menu **Aperçu de la journée (24 s)** : déroule minuit → minuit en 24 secondes, pour régler les couleurs sans attendre.
+- Une erreur de saisie dans les points clés n'empêche pas l'application de démarrer : la journée par défaut est utilisée et une notification indique l'erreur.
+
+```properties
+daylight.latitude=46.6
+daylight.longitude=2.4
+daylight.keyframes=lever-60=#0A1030 ; \
+    lever-20=#E0603A/#2A3C8C ; \
+    lever+30=#FFA060/#7FA0E0 ; \
+    lever+150=#FFFFFF ; \
+    coucher-150=#FFFFFF ; \
+    coucher-60=#FFC080 ; \
+    coucher-10=#FF7A30/#C05030 ; \
+    coucher+30=#802050/#202A70 ; \
+    coucher+75=#0A1030
+```
 
 ## Architecture
 
@@ -92,6 +118,7 @@ fr.levente.dxlight
 ├── device              transport HID (hid4java) et API haut niveau de la lampe
 ├── color               Rgb, ordre des fils, chaîne de traitement des couleurs
 ├── sync                disposition des LED, capture d'écran, lissage, moteur de synchro
+├── daylight            calcul solaire, points clés de la journée, moteur « lumière du jour »
 ├── config              configuration persistée (.properties)
 └── ui                  icône et menu de la zone de notification
 ```

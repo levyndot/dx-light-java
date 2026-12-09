@@ -51,6 +51,9 @@ public final class TrayApp {
         trayIcon.addActionListener(e -> toggleSync());
         SystemTray.getSystemTray().add(trayIcon);
         refresh();
+        if (!store.warnings().isEmpty()) {
+            trayIcon.displayMessage("Configuration", String.join("\n", store.warnings()), TrayIcon.MessageType.WARNING);
+        }
     }
 
     private PopupMenu buildMenu() {
@@ -59,6 +62,8 @@ public final class TrayApp {
         syncItem.addItemListener(e -> toggleSync());
         menu.add(syncItem);
         menu.add(item("Couleur fixe…", this::chooseColor));
+        menu.add(item("Lumière du jour", controller::startDaylight));
+        menu.add(item("Aperçu de la journée (24 s)", this::previewDaylight));
 
         Menu brightness = new Menu("Luminosité");
         for (int step : BRIGHTNESS_STEPS) {
@@ -79,7 +84,7 @@ public final class TrayApp {
         menu.addSeparator();
         menu.add(item("Tester la disposition des LED", this::layoutTest));
         menu.add(item("Ouvrir la configuration", this::openConfig));
-        menu.add(item("Recharger la configuration", controller::reloadConfig));
+        menu.add(item("Recharger la configuration", this::reloadConfig));
         menu.add(item("Retenir ce mode au démarrage", controller::rememberCurrentModeAtStartup));
         menu.add(item("Informations lampe", this::showInfo));
         menu.addSeparator();
@@ -119,6 +124,20 @@ public final class TrayApp {
                 "1re LED : blanc · haut : rouge · droite : vert · bas : bleu · gauche : jaune.\n"
                         + "Si ça ne correspond pas, ajustez layout.start / layout.direction.",
                 TrayIcon.MessageType.INFO);
+    }
+
+    private void reloadConfig() {
+        controller.reloadConfig();
+        List<String> problems = store.warnings();
+        if (!problems.isEmpty()) {
+            trayIcon.displayMessage("Configuration", String.join("\n", problems), TrayIcon.MessageType.WARNING);
+        }
+    }
+
+    private void previewDaylight() {
+        controller.previewDaylight();
+        trayIcon.displayMessage("Aperçu de la journée",
+                "Minuit → minuit en 24 s, puis retour à l'heure réelle.", TrayIcon.MessageType.INFO);
     }
 
     private void openConfig() {
@@ -162,6 +181,7 @@ public final class TrayApp {
                 case STATIC -> "couleur fixe";
                 case OFF -> "éteint";
                 case LAYOUT_TEST -> "test de disposition";
+                case DAYLIGHT -> "lumière du jour";
             });
         }
     }

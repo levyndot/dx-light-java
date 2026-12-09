@@ -4,6 +4,7 @@ import fr.levente.dxlight.color.ColorProcessor;
 import fr.levente.dxlight.color.Rgb;
 import fr.levente.dxlight.config.AppConfig;
 import fr.levente.dxlight.config.ConfigStore;
+import fr.levente.dxlight.daylight.DaylightEngine;
 import fr.levente.dxlight.device.DxLightDevice;
 import fr.levente.dxlight.protocol.DeviceInfo;
 import fr.levente.dxlight.protocol.LedSegment;
@@ -15,6 +16,8 @@ import fr.levente.dxlight.sync.ScreenSampler;
 import fr.levente.dxlight.sync.ScreenSyncEngine;
 import fr.levente.dxlight.sync.SegmentEncoder;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executors;
@@ -28,7 +31,7 @@ import java.util.function.Supplier;
  */
 public final class LightController implements AutoCloseable {
 
-    public enum Mode { SYNC, STATIC, OFF, LAYOUT_TEST }
+    public enum Mode { SYNC, STATIC, OFF, LAYOUT_TEST, DAYLIGHT }
 
     private static final System.Logger LOG = System.getLogger(LightController.class.getName());
     private static final long WATCHDOG_PERIOD_S = 3;
@@ -41,6 +44,7 @@ public final class LightController implements AutoCloseable {
     private AppConfig config;
     private DxLightDevice device;
     private ScreenSyncEngine engine;
+    private DaylightEngine daylight;
     /** Capture d'écran conservée d'une synchro à l'autre : la recréer (surtout en DXGI) est coûteux et fragile. */
     private ScreenSampler sampler;
     private int samplerDisplay;
@@ -55,6 +59,7 @@ public final class LightController implements AutoCloseable {
             case SYNC -> Mode.SYNC;
             case STATIC -> Mode.STATIC;
             case OFF -> Mode.OFF;
+            case DAYLIGHT -> Mode.DAYLIGHT;
         };
     }
 
@@ -90,6 +95,21 @@ public final class LightController implements AutoCloseable {
         apply(Mode.OFF);
     }
 
+    /** Couleurs qui suivent la course du soleil. */
+    public synchronized void startDaylight() {
+        apply(Mode.DAYLIGHT);
+    }
+
+    /** Déroule une journée complète en 24 s, puis reprend l'heure réelle. */
+    public synchronized void previewDaylight() {
+        if (mode != Mode.DAYLIGHT || daylight == null) {
+            apply(Mode.DAYLIGHT);
+        }
+        if (daylight != null) {
+            daylight.preview(Duration.ofSeconds(24));
+        }
+    }
+
     /** Colore chaque bord différemment pour vérifier la disposition du ruban. */
     public synchronized void showLayoutTest() {
         apply(Mode.LAYOUT_TEST);
@@ -120,6 +140,7 @@ public final class LightController implements AutoCloseable {
         AppConfig.StartupMode startup = switch (mode) {
             case SYNC -> AppConfig.StartupMode.SYNC;
             case STATIC -> AppConfig.StartupMode.STATIC;
+            case DAYLIGHT -> AppConfig.StartupMode.DAYLIGHT;
             case OFF, LAYOUT_TEST -> AppConfig.StartupMode.OFF;
         };
         config = config.withStartupMode(startup);
@@ -150,6 +171,13 @@ public final class LightController implements AutoCloseable {
             // où elle ignore ensuite les trames de synchro (jusqu'à débranchement).
             case OFF -> device.setColor(Rgb.BLACK, lamps);
             case LAYOUT_TEST -> device.setSegments(layoutTestPattern(config.layout(), processor));
+            case DAYLIGHT -> {
+                device.setColor(Rgb.BLACK, lamps);
+                // Couleurs choisies à la main : pas de seuil de noir ni de gamma, seulement luminosité et protections.
+                daylight = new DaylightEngine(config.daylight().schedule(), config.layout().zones(),
+                        config.staticColorProcessor(), config.maxSegments(), device::sendSyncFrame, LocalDateTime::now);
+                daylight.start();
+            }
         }
     }
 
@@ -205,6 +233,10 @@ public final class LightController implements AutoCloseable {
         if (engine != null) {
             engine.close();
             engine = null;
+        }
+        if (daylight != null) {
+            daylight.close();
+            daylight = null;
         }
     }
 

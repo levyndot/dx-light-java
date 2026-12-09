@@ -30,7 +30,8 @@ class ConfigStoreTest {
         AppConfig config = new AppConfig(
                 new LedLayout(30, 18, 0, 18, LedLayout.Corner.TOP_RIGHT, LedLayout.Direction.COUNTER_CLOCKWISE, 3, 0.2),
                 1, CaptureMode.GDI, 45, 40, 25, 0.3, 0.8, 1.5, 15, 20, 2.0, false, WireOrder.GRB, Rgb.fromHex("#FF8800"),
-                AppConfig.StartupMode.STATIC);
+                AppConfig.StartupMode.STATIC,
+                new DaylightConfig(43.76, 4.08, "lever=#FF8000/#0000FF ; 22:30=#0A1030"));
 
         store.save(config);
 
@@ -46,5 +47,35 @@ class ConfigStoreTest {
 
         assertThat(config.brightness()).isEqualTo(0.6);
         assertThat(config.layout().start()).isEqualTo(LedLayout.Corner.TOP_LEFT);
+    }
+
+    @Test
+    void writesAReadableFileWithOneKeyframePerLine(@TempDir Path dir) throws Exception {
+        ConfigStore store = new ConfigStore(dir.resolve("config.properties"));
+
+        store.save(AppConfig.defaults());
+        String content = Files.readString(store.file());
+
+        assertThat(content).contains("static.color=#0000FF");                 // pas de \# échappé
+        assertThat(content).contains("daylight.keyframes=lever-60=#0A1030 ; \\");
+        assertThat(content).contains("    coucher+75=#0A1030");
+        assertThat(store.load()).isEqualTo(AppConfig.defaults());
+    }
+
+    @Test
+    void readsKeyframesTypedByHandOnSeveralLines(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("config.properties");
+        Files.writeString(file, """
+                daylight.latitude=43,76
+                daylight.longitude=4.08
+                daylight.keyframes=lever-30=#FF8000/#203080 ; \\
+                    midi=#FFFFFF ; \\
+                    coucher+45=#0A1030
+                """);
+
+        DaylightConfig daylight = new ConfigStore(file).load().daylight();
+
+        assertThat(daylight.latitude()).isEqualTo(43.76);
+        assertThat(daylight.keyframes()).isEqualTo("lever-30=#FF8000/#203080 ; midi=#FFFFFF ; coucher+45=#0A1030");
     }
 }

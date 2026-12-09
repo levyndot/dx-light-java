@@ -2,26 +2,38 @@ package fr.levente.dxlight.config;
 
 import fr.levente.dxlight.color.Rgb;
 import fr.levente.dxlight.color.WireOrder;
+import fr.levente.dxlight.daylight.DaylightSchedule;
 import fr.levente.dxlight.sync.CaptureMode;
 import fr.levente.dxlight.sync.LedLayout;
 
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 
 /**
  * Lecture / écriture de la configuration dans un fichier .properties lisible et éditable à la main.
  * Emplacement par défaut : %APPDATA%\dx-light-java\config.properties
+ * <p>
+ * L'écriture est faite à la main (et non par {@link Properties#store}) pour garder un fichier propre :
+ * sections commentées, pas d'échappement des caractères {@code = : #}, un point clé par ligne.
  */
 public final class ConfigStore {
 
+    private static final String NL = System.lineSeparator();
+    private static final System.Logger LOG = System.getLogger(ConfigStore.class.getName());
+
     private final Path file;
+    /** Problèmes rencontrés lors du dernier chargement (valeurs ignorées au profit des valeurs par défaut). */
+    private final List<String> warnings = new ArrayList<>();
 
     public ConfigStore(Path file) {
         this.file = file;
@@ -50,37 +62,134 @@ public final class ConfigStore {
         } catch (IOException e) {
             throw new UncheckedIOException("Lecture de " + file + " impossible", e);
         }
-        return fromProperties(p);
+        warnings.clear();
+        return fromProperties(p, warnings);
+    }
+
+    /** Erreurs du dernier chargement (vide si tout allait bien). */
+    public List<String> warnings() {
+        return List.copyOf(warnings);
     }
 
     public void save(AppConfig config) {
         try {
             Files.createDirectories(file.getParent());
-            try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-                toProperties(config).store(writer, """
-                        DX Light Java - configuration
-                         layout.start     : TOP_LEFT | TOP_RIGHT | BOTTOM_RIGHT | BOTTOM_LEFT (coin du connecteur, vu de face)
-                         layout.direction : CLOCKWISE | COUNTER_CLOCKWISE (vu de face)
-                         layout.offset    : décalage en LED si le ruban ne commence pas pile au coin
-                         sync.display     : -1 = écran principal de Windows, sinon index (voir dx-light0.log)
-                         sync.capture     : AUTO (DXGI puis GDI puis Robot) | DXGI | GDI | ROBOT
-                         sync.maxSegments : plages de couleur max par image (48 ; la lampe se bloque si on en envoie trop)
-                         sync.fps         : images capturées par seconde
-                         sync.maxSendFps  : images envoyées à la lampe par seconde, au plus (30 ; au-delà, couleurs parasites)
-                         layout.depth     : profondeur de la zone capturée (fraction de l'écran, 0.05 à 0.5)
-                         color.blackThreshold : sous ce niveau (canal le plus fort, 0-255) la LED s'éteint
-                         color.darkFade   : plage au-dessus du seuil où la LED remonte progressivement
-                         color.gamma      : 1.0 = aucune correction, 2.2 = recommandé, plus haut = zones sombres plus éteintes
-                         color.powerLimit : plafonne R+G+B à 255 par LED (protège l'alimentation USB)
-                         color.wireOrder  : RGB | RBG | GRB | GBR | BRG | BGR
-                         startup.mode     : SYNC | STATIC | OFF""");
-            }
+            Files.writeString(file, render(config), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException("Écriture de " + file + " impossible", e);
         }
     }
 
+    // ------------------------------------------------------------------ écriture
+
+    static String render(AppConfig c) {
+        Map<String, String> v = values(c);
+        StringBuilder out = new StringBuilder();
+        out.append("# DX Light Java - configuration").append(NL)
+                .append("# Après modification : menu « Recharger la configuration ».").append(NL);
+
+        section(out, "Disposition du ruban",
+                "layout.top/right/bottom/left : LED par bord (bottom=0 si le ruban ne couvre que 3 côtés)",
+                "layout.start     : TOP_LEFT | TOP_RIGHT | BOTTOM_RIGHT | BOTTOM_LEFT (coin du connecteur, vu de face)",
+                "layout.direction : CLOCKWISE | COUNTER_CLOCKWISE (vu de face)",
+                "layout.offset    : décalage en LED si le ruban ne commence pas pile au coin",
+                "layout.depth     : profondeur de la zone capturée (fraction de l'écran, 0.05 à 0.5)");
+        lines(out, v, "layout.");
+
+        section(out, "Synchro écran",
+                "sync.display     : -1 = écran principal de Windows, sinon index (voir dx-light0.log)",
+                "sync.capture     : AUTO (DXGI puis GDI puis Robot) | DXGI | GDI | ROBOT",
+                "sync.fps         : images capturées par seconde",
+                "sync.maxSendFps  : images envoyées à la lampe par seconde, au plus (30 ; au-delà, couleurs parasites)",
+                "sync.maxSegments : plages de couleur max par image (48 ; la lampe se bloque si on en envoie trop)",
+                "sync.smoothing   : inertie des transitions (0 = instantané, 0.9 = très doux)");
+        lines(out, v, "sync.");
+
+        section(out, "Couleurs",
+                "color.blackThreshold : sous ce niveau (canal le plus fort, 0-255) la LED s'éteint",
+                "color.darkFade   : plage au-dessus du seuil où la LED remonte progressivement",
+                "color.gamma      : 1.0 = aucune correction, 2.2 = recommandé, plus haut = zones sombres plus éteintes",
+                "color.powerLimit : plafonne R+G+B à 255 par LED (protège l'alimentation USB)",
+                "color.wireOrder  : RGB | RBG | GRB | GBR | BRG | BGR");
+        lines(out, v, "color.");
+
+        section(out, "Couleur fixe et démarrage",
+                "startup.mode     : SYNC | STATIC | OFF | DAYLIGHT");
+        lines(out, v, "static.");
+        lines(out, v, "startup.");
+
+        section(out, "Lumière du jour",
+                "daylight.latitude / longitude : coordonnées du lieu, en degrés (pour les heures de lever et de coucher)",
+                "daylight.keyframes : points clés « moment=horizon/ciel », séparés par « ; »",
+                "  moment  : lever, midi ou coucher, avec un décalage en minutes (lever-20, coucher+30), ou une heure fixe (22:30)",
+                "  couleurs: #RRGGBB pour le bas de l'écran (horizon), puis /#RRGGBB optionnel pour le haut (ciel)",
+                "  Entre deux points clés, les couleurs passent progressivement de l'une à l'autre.",
+                "  Menu « Aperçu de la journée » : déroule 24 h en 24 s pour régler les couleurs.");
+        out.append("daylight.latitude=").append(v.get("daylight.latitude")).append(NL);
+        out.append("daylight.longitude=").append(v.get("daylight.longitude")).append(NL);
+        out.append("daylight.keyframes=");
+        String[] keyframes = v.get("daylight.keyframes").split("\\s*;\\s*");
+        for (int i = 0; i < keyframes.length; i++) {
+            out.append(i == 0 ? "" : "    ").append(keyframes[i]);
+            out.append(i < keyframes.length - 1 ? " ; \\" + NL : NL);
+        }
+        return out.toString();
+    }
+
+    private static void section(StringBuilder out, String title, String... comments) {
+        out.append(NL).append("# ---- ").append(title).append(NL);
+        for (String c : comments) {
+            out.append("# ").append(c).append(NL);
+        }
+    }
+
+    private static void lines(StringBuilder out, Map<String, String> values, String prefix) {
+        values.forEach((key, value) -> {
+            if (key.startsWith(prefix)) {
+                out.append(key).append('=').append(value).append(NL);
+            }
+        });
+    }
+
+    static Map<String, String> values(AppConfig c) {
+        Map<String, String> v = new LinkedHashMap<>();
+        LedLayout l = c.layout();
+        v.put("layout.top", String.valueOf(l.top()));
+        v.put("layout.right", String.valueOf(l.right()));
+        v.put("layout.bottom", String.valueOf(l.bottom()));
+        v.put("layout.left", String.valueOf(l.left()));
+        v.put("layout.start", l.start().name());
+        v.put("layout.direction", l.direction().name());
+        v.put("layout.offset", String.valueOf(l.offset()));
+        v.put("layout.depth", String.valueOf(l.depth()));
+        v.put("sync.display", String.valueOf(c.displayIndex()));
+        v.put("sync.capture", c.captureMode().name());
+        v.put("sync.fps", String.valueOf(c.fps()));
+        v.put("sync.maxSendFps", String.valueOf(c.maxSendFps()));
+        v.put("sync.maxSegments", String.valueOf(c.maxSegments()));
+        v.put("sync.smoothing", String.valueOf(c.smoothing()));
+        v.put("color.brightness", String.valueOf(c.brightness()));
+        v.put("color.saturation", String.valueOf(c.saturation()));
+        v.put("color.blackThreshold", String.valueOf(c.blackThreshold()));
+        v.put("color.darkFade", String.valueOf(c.darkFade()));
+        v.put("color.gamma", String.valueOf(c.gamma()));
+        v.put("color.powerLimit", String.valueOf(c.powerLimit()));
+        v.put("color.wireOrder", c.wireOrder().name());
+        v.put("static.color", c.staticColor().toHex());
+        v.put("startup.mode", c.startupMode().name());
+        v.put("daylight.latitude", String.valueOf(c.daylight().latitude()));
+        v.put("daylight.longitude", String.valueOf(c.daylight().longitude()));
+        v.put("daylight.keyframes", c.daylight().keyframes());
+        return v;
+    }
+
+    // ------------------------------------------------------------------ lecture
+
     static AppConfig fromProperties(Properties p) {
+        return fromProperties(p, new ArrayList<>());
+    }
+
+    static AppConfig fromProperties(Properties p, List<String> warnings) {
         AppConfig d = AppConfig.defaults();
         LedLayout dl = d.layout();
         LedLayout layout = new LedLayout(
@@ -92,6 +201,7 @@ public final class ConfigStore {
                 enumOf(p, "layout.direction", LedLayout.Direction.class, dl.direction()),
                 intOf(p, "layout.offset", dl.offset()),
                 doubleOf(p, "layout.depth", dl.depth()));
+        DaylightConfig daylight = readDaylight(p, d.daylight(), warnings);
         return new AppConfig(
                 layout,
                 intOf(p, "sync.display", d.displayIndex()),
@@ -105,39 +215,28 @@ public final class ConfigStore {
                 intOf(p, "color.blackThreshold", d.blackThreshold()),
                 intOf(p, "color.darkFade", d.darkFade()),
                 doubleOf(p, "color.gamma", d.gamma()),
-                Boolean.parseBoolean(p.getProperty("color.powerLimit", String.valueOf(d.powerLimit()))),
+                Boolean.parseBoolean(p.getProperty("color.powerLimit", String.valueOf(d.powerLimit())).trim()),
                 enumOf(p, "color.wireOrder", WireOrder.class, d.wireOrder()),
-                Rgb.fromHex(p.getProperty("static.color", d.staticColor().toHex())),
-                enumOf(p, "startup.mode", AppConfig.StartupMode.class, d.startupMode()));
+                Rgb.fromHex(p.getProperty("static.color", d.staticColor().toHex()).trim()),
+                enumOf(p, "startup.mode", AppConfig.StartupMode.class, d.startupMode()),
+                daylight);
     }
 
-    static Properties toProperties(AppConfig c) {
-        Properties p = new Properties();
-        LedLayout l = c.layout();
-        p.setProperty("layout.top", String.valueOf(l.top()));
-        p.setProperty("layout.right", String.valueOf(l.right()));
-        p.setProperty("layout.bottom", String.valueOf(l.bottom()));
-        p.setProperty("layout.left", String.valueOf(l.left()));
-        p.setProperty("layout.start", l.start().name());
-        p.setProperty("layout.direction", l.direction().name());
-        p.setProperty("layout.offset", String.valueOf(l.offset()));
-        p.setProperty("layout.depth", String.valueOf(l.depth()));
-        p.setProperty("sync.display", String.valueOf(c.displayIndex()));
-        p.setProperty("sync.capture", c.captureMode().name());
-        p.setProperty("sync.fps", String.valueOf(c.fps()));
-        p.setProperty("sync.maxSegments", String.valueOf(c.maxSegments()));
-        p.setProperty("sync.maxSendFps", String.valueOf(c.maxSendFps()));
-        p.setProperty("sync.smoothing", String.valueOf(c.smoothing()));
-        p.setProperty("color.brightness", String.valueOf(c.brightness()));
-        p.setProperty("color.saturation", String.valueOf(c.saturation()));
-        p.setProperty("color.blackThreshold", String.valueOf(c.blackThreshold()));
-        p.setProperty("color.darkFade", String.valueOf(c.darkFade()));
-        p.setProperty("color.gamma", String.valueOf(c.gamma()));
-        p.setProperty("color.powerLimit", String.valueOf(c.powerLimit()));
-        p.setProperty("color.wireOrder", c.wireOrder().name());
-        p.setProperty("static.color", c.staticColor().toHex());
-        p.setProperty("startup.mode", c.startupMode().name());
-        return p;
+    /** Une faute de frappe dans les points clés ne doit pas empêcher l'application de démarrer. */
+    private static DaylightConfig readDaylight(Properties p, DaylightConfig defaults, List<String> warnings) {
+        try {
+            String keyframes = p.getProperty("daylight.keyframes", defaults.keyframes()).trim();
+            return new DaylightConfig(
+                    doubleOf(p, "daylight.latitude", defaults.latitude()),
+                    doubleOf(p, "daylight.longitude", defaults.longitude()),
+                    // Normalise l'écriture (espaces, sauts de ligne) pour un fichier toujours propre.
+                    DaylightSchedule.formatKeyframes(DaylightSchedule.parseKeyframes(keyframes)));
+        } catch (IllegalArgumentException e) {
+            String message = "Lumière du jour : " + e.getMessage() + ". Journée par défaut utilisée.";
+            LOG.log(System.Logger.Level.WARNING, message);
+            warnings.add(message);
+            return defaults;
+        }
     }
 
     private static int intOf(Properties p, String key, int fallback) {
