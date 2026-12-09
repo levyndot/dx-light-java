@@ -1,0 +1,137 @@
+<h1>Lumière du jour</h1>
+<p class="lead">
+  La bande suit la course du soleil : aube, journée, coucher, nuit. Faites glisser les points sur la frise
+  ou modifiez-les dans le tableau, puis enregistrez.
+</p>
+
+<div class="toolbar">
+  <div class="actions">
+    <button type="button" class="btn primary" (click)="activate()">
+      {{ store.mode() === 'DAYLIGHT' ? '✓ Mode actif' : 'Activer ce mode' }}
+    </button>
+    <button type="button" class="btn" (click)="preview()">▶ Aperçu de la journée (24 s)</button>
+  </div>
+  <div class="actions">
+    <button type="button" class="btn" [disabled]="!dirty() || saving()" (click)="cancel()">Annuler</button>
+    <button type="button" class="btn primary" [disabled]="!dirty() || saving()" (click)="save()">
+      {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+    </button>
+  </div>
+</div>
+
+@if (draft(); as d) {
+  <section class="card">
+    <div class="timeline-head">
+      <h2>Déroulé de la journée</h2>
+      <label class="field inline">
+        Date affichée
+        <input type="date" [value]="date()" (change)="setDate($event)" />
+      </label>
+    </div>
+    @if (sun(); as s) {
+      <app-day-timeline [keyframes]="d.keyframes" [sun]="s" [now]="now()" [selected]="selected()"
+                        (select)="selected.set($event)" (move)="onMove($event)" />
+      @if (s.sunrise === null) {
+        <p class="hint">
+          {{ s.polarDay ? 'Jour polaire' : 'Nuit polaire' }} à cette date : lever et coucher remplacés par 7 h et 19 h.
+        </p>
+      }
+    } @else {
+      <p class="muted">Calcul des horaires du soleil…</p>
+    }
+  </section>
+
+  <div class="grid two">
+    <section class="card">
+      <div class="table-head">
+        <h2>Points clés</h2>
+        <div class="actions">
+          <button type="button" class="btn" (click)="restoreDefaults()">Journée par défaut</button>
+          <button type="button" class="btn" (click)="add()">＋ Ajouter</button>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Heure</th>
+            <th>Moment</th>
+            <th>Bas / horizon</th>
+            <th>Haut / ciel</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.index) {
+            <tr [class.selected]="row.index === selected()" (click)="selected.set(row.index)">
+              <td class="time">{{ row.time }}</td>
+              <td>
+                <div class="moment">
+                  <select (change)="setAnchor(row.index, $event)" aria-label="Référence">
+                    <option value="lever" [selected]="row.anchor === 'lever'">Lever</option>
+                    <option value="midi" [selected]="row.anchor === 'midi'">Midi solaire</option>
+                    <option value="coucher" [selected]="row.anchor === 'coucher'">Coucher</option>
+                    <option value="heure" [selected]="row.anchor === 'heure'">Heure fixe</option>
+                  </select>
+                  @if (row.anchor === 'heure') {
+                    <input type="time" [value]="row.clock" (change)="setClock(row.index, $event)" aria-label="Heure" />
+                  } @else {
+                    <input type="number" step="5" [value]="row.offset" (change)="setOffset(row.index, $event)"
+                           aria-label="Décalage en minutes" />
+                    <span class="unit">min</span>
+                  }
+                </div>
+                <div class="hint">{{ row.description }}</div>
+              </td>
+              <td><input type="color" [value]="row.horizon" (input)="setColor(row.index, 'horizon', $event)"
+                         aria-label="Couleur du bas" /></td>
+              <td>
+                <div class="sky">
+                  <input type="checkbox" [checked]="row.gradient" (change)="toggleGradient(row.index, $event)"
+                         title="Couleur différente en haut (dégradé)" aria-label="Dégradé" />
+                  @if (row.gradient) {
+                    <input type="color" [value]="row.sky" (input)="setColor(row.index, 'sky', $event)"
+                           aria-label="Couleur du haut" />
+                  } @else {
+                    <span class="hint">identique</span>
+                  }
+                </div>
+              </td>
+              <td>
+                <button type="button" class="btn danger small" (click)="remove(row.index); $event.stopPropagation()"
+                        aria-label="Supprimer ce point clé">✕</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="hint">
+        Entre deux points, la couleur passe progressivement de l'un à l'autre. Avec un dégradé, le bas de l'écran
+        prend la couleur « horizon », le haut la couleur « ciel » et les côtés font la transition.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Lieu</h2>
+      <p class="hint">Les heures de lever et de coucher sont calculées pour ces coordonnées, sans connexion Internet.</p>
+      <div class="coords">
+        <label class="field">
+          Latitude
+          <input type="number" step="0.01" [value]="d.latitude" (change)="setCoordinate('latitude', $event)" />
+        </label>
+        <label class="field">
+          Longitude
+          <input type="number" step="0.01" [value]="d.longitude" (change)="setCoordinate('longitude', $event)" />
+        </label>
+      </div>
+      <button type="button" class="btn" (click)="useMyLocation()">⌖ Utiliser ma position</button>
+      @if (sun(); as s) {
+        <dl>
+          <dt>Lever</dt><dd>{{ s.sunrise === null ? '—' : time(s.sunrise) }}</dd>
+          <dt>Midi solaire</dt><dd>{{ time(s.noon) }}</dd>
+          <dt>Coucher</dt><dd>{{ s.sunset === null ? '—' : time(s.sunset) }}</dd>
+        </dl>
+      }
+    </section>
+  </div>
+}

@@ -2,6 +2,7 @@ package fr.levente.dxlight;
 
 import fr.levente.dxlight.color.ColorProcessor;
 import fr.levente.dxlight.color.Rgb;
+import fr.levente.dxlight.color.WireOrder;
 import fr.levente.dxlight.config.AppConfig;
 import fr.levente.dxlight.config.ConfigStore;
 import fr.levente.dxlight.daylight.DaylightEngine;
@@ -23,11 +24,12 @@ import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
  * Point d'entrée métier : gère la connexion (et la reconnexion) à la lampe et le mode actif.
- * L'interface (barre des tâches, CLI, ou plus tard une API REST) ne fait qu'appeler ce contrôleur.
+ * Les interfaces (zone de notification, ligne de commande, API REST) ne font qu'appeler ce contrôleur.
  */
 public final class LightController implements AutoCloseable {
 
@@ -50,6 +52,8 @@ public final class LightController implements AutoCloseable {
     private int samplerDisplay;
     private CaptureMode samplerMode;
     private Mode mode;
+    /** Dernières couleurs envoyées (logiques, une par LED) : pour l'aperçu en direct de l'interface. */
+    private volatile List<Rgb> currentLeds = List.of();
 
     public LightController(ConfigStore store, Supplier<DxLightDevice> connector) {
         this.store = store;
@@ -79,6 +83,35 @@ public final class LightController implements AutoCloseable {
 
     public synchronized Optional<DeviceInfo> deviceInfo() {
         return device == null ? Optional.empty() : device.info();
+    }
+
+    public synchronized boolean isConnected() {
+        return device != null && device.isAlive();
+    }
+
+    public List<Rgb> currentLeds() {
+        return currentLeds;
+    }
+
+    public synchronized void setMode(Mode newMode) {
+        apply(newMode);
+    }
+
+    /** Remplace toute la configuration (interface web), l'enregistre et l'applique. */
+    public synchronized void updateConfig(AppConfig newConfig) {
+        config = newConfig;
+        store.save(config);
+        apply(mode);
+    }
+
+    /**
+     * Remplace le fichier de configuration par un contenu saisi à la main, puis l'applique.
+     *
+     * @throws IllegalArgumentException si le contenu est invalide (rien n'est modifié)
+     */
+    public synchronized void replaceRawConfig(String content) {
+        config = store.writeRaw(content);
+        apply(mode);
     }
 
     public synchronized void startSync() {
@@ -163,22 +196,54 @@ public final class LightController implements AutoCloseable {
                 // ce qui sort la lampe d'un éventuel état "éteint" laissé par une commande 0x97.
                 device.setColor(Rgb.BLACK, lamps);
                 engine = new ScreenSyncEngine(obtainSampler(), config.layout(),
-                        config.smoothing(), processor, config.fps(), config.maxSegments(), config.maxSendFps(), device::sendSyncFrame);
+                        config.smoothing(), processor, config.fps(), config.maxSegments(), config.maxSendFps(), output(device));
                 engine.start();
             }
-            case STATIC -> device.setColor(config.staticColorProcessor().process(config.staticColor()), lamps);
+            case STATIC -> {
+                Rgb color = config.staticColorProcessor().process(config.staticColor());
+                device.setColor(color, lamps);
+                record(List.of(new LedSegment(1, color, lamps)));
+            }
             // On éteint par une couleur noire et pas par 0x97 : cette commande laisse la lampe dans un état
             // où elle ignore ensuite les trames de synchro (jusqu'à débranchement).
-            case OFF -> device.setColor(Rgb.BLACK, lamps);
-            case LAYOUT_TEST -> device.setSegments(layoutTestPattern(config.layout(), processor));
+            case OFF -> {
+                device.setColor(Rgb.BLACK, lamps);
+                record(List.of(new LedSegment(1, Rgb.BLACK, lamps)));
+            }
+            case LAYOUT_TEST -> {
+                List<LedSegment> pattern = layoutTestPattern(config.layout(), processor);
+                device.setSegments(pattern);
+                record(pattern);
+            }
             case DAYLIGHT -> {
                 device.setColor(Rgb.BLACK, lamps);
                 // Couleurs choisies à la main : pas de seuil de noir ni de gamma, seulement luminosité et protections.
                 daylight = new DaylightEngine(config.daylight().schedule(), config.layout().zones(),
-                        config.staticColorProcessor(), config.maxSegments(), device::sendSyncFrame, LocalDateTime::now);
+                        config.staticColorProcessor(), config.maxSegments(), output(device), LocalDateTime::now);
                 daylight.start();
             }
         }
+    }
+
+    /** Envoie les trames à la lampe et les retient pour l'aperçu de l'interface. */
+    private Consumer<List<LedSegment>> output(DxLightDevice target) {
+        return frame -> {
+            record(frame);
+            target.sendSyncFrame(frame);
+        };
+    }
+
+    private void record(List<LedSegment> frame) {
+        WireOrder wires = config.wireOrder();
+        Rgb[] leds = new Rgb[config.layout().ledCount()];
+        java.util.Arrays.fill(leds, Rgb.BLACK);
+        for (LedSegment segment : frame) {
+            Rgb logical = wires.invert(segment.color());
+            for (int i = segment.start(); i <= Math.min(segment.end(), leds.length); i++) {
+                leds[i - 1] = logical;
+            }
+        }
+        currentLeds = List.of(leds);
     }
 
     static List<LedSegment> layoutTestPattern(LedLayout layout, ColorProcessor processor) {

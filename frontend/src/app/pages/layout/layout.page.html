@@ -1,0 +1,83 @@
+<h1>Disposition du ruban</h1>
+<p class="lead">
+  Indiquez comment le ruban est collé derrière l'écran (vu de face). Le test allume chaque bord d'une couleur :
+  il doit correspondre au schéma.
+</p>
+
+@if (store.config(); as c) {
+  <div class="grid layout">
+    <section class="card">
+      <h2>Schéma</h2>
+      <app-strip-preview [positions]="store.layout()" [colors]="testColors()" [highlightFirst]="true" />
+      <ul class="legend">
+        <li><span style="background:#fff"></span>LED n° 1 (connecteur)</li>
+        <li><span style="background:#ff0000"></span>Haut</li>
+        <li><span style="background:#00ff00"></span>Droite</li>
+        <li><span style="background:#0000ff"></span>Bas</li>
+        <li><span style="background:#ffc800"></span>Gauche</li>
+      </ul>
+      <div class="actions">
+        @if (store.mode() === 'LAYOUT_TEST') {
+          <button type="button" class="btn primary" (click)="store.setMode('SYNC')">Terminer le test</button>
+        } @else {
+          <button type="button" class="btn primary" (click)="store.setMode('LAYOUT_TEST')">Tester sur la bande</button>
+        }
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Réglages</h2>
+
+      <div class="block">
+        <div class="label">Coin de départ (connecteur)</div>
+        <div class="corners">
+          @for (corner of corners; track corner.value) {
+            <button type="button" class="btn" [class.selected]="c.layout.start === corner.value"
+                    (click)="set('start', corner.value)">{{ corner.label }}</button>
+          }
+        </div>
+      </div>
+
+      <div class="block">
+        <div class="label">Sens de pose</div>
+        <div class="actions">
+          <button type="button" class="btn" [class.selected]="c.layout.direction === 'CLOCKWISE'"
+                  (click)="setDirection('CLOCKWISE')">↻ Horaire</button>
+          <button type="button" class="btn" [class.selected]="c.layout.direction === 'COUNTER_CLOCKWISE'"
+                  (click)="setDirection('COUNTER_CLOCKWISE')">↺ Anti-horaire</button>
+        </div>
+      </div>
+
+      <div class="block">
+        <div class="label">LED par bord</div>
+        <div class="counts">
+          @for (edge of edges; track edge.key) {
+            <label class="field">
+              {{ edge.label }}
+              <input type="number" min="0" max="200" [value]="c.layout[edge.key]" (change)="setCount(edge.key, $event)" />
+            </label>
+          }
+        </div>
+        <p class="hint" [class.warn]="lampLeds() !== null && lampLeds() !== total()">
+          Total : {{ total() }} LED
+          @if (lampLeds() !== null) {
+            — la lampe en annonce {{ lampLeds() }}{{ lampLeds() !== total() ? ' : à corriger' : '' }}
+          }
+        </p>
+      </div>
+
+      <div class="block">
+        <label class="field">
+          Décalage (LED)
+          <input type="number" [value]="c.layout.offset" (change)="setOffset($event)" />
+        </label>
+        <p class="hint">Si le ruban ne commence pas pile dans le coin.</p>
+      </div>
+
+      <app-slider-field label="Profondeur de la zone capturée" unit=" %" [min]="5" [max]="50" [step]="1"
+                        [value]="c.layout.depth * 100"
+                        hint="Part de l'écran, depuis le bord, prise en compte pour chaque LED."
+                        (valueChange)="set('depth', $event / 100)" />
+    </section>
+  </div>
+}

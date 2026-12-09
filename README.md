@@ -20,30 +20,70 @@ Il remplace DX Light pour l'usage courant (synchro écran, couleur fixe, extinct
 - JDK 21
 - Maven 3.9+
 
+Rien d'autre : Maven télécharge lui-même Node.js (dans `frontend/node`) pour compiler l'interface Angular.
+
 ```bat
 cd C:\dev\projects\dx-light-java
-mvn clean verify
+mvn clean package
 ```
 
-Le JAR exécutable (dépendances incluses) est produit dans `target\dx-light.jar`.
+Le JAR exécutable (dépendances et interface incluses) est produit dans `target\dx-light.jar`.
+Pour recompiler seulement le Java : `mvn package -DskipFrontend` (garde l'interface déjà construite dans `target`).
+
+### Exe autonome (sans Java installé)
+
+```bat
+package-exe.bat
+```
+
+Produit `target\dist\DX Light Java\DX Light Java.exe`, avec son propre Java embarqué (~60 Mo). Le dossier `DX Light Java` peut être copié où vous voulez.
 
 ## Utilisation
 
-```bat
-REM Icône dans la zone de notification (mode normal)
-javaw -jar target\dx-light.jar
+Lancez `dx-light.bat` (ou l'exe) : l'icône apparaît dans la zone de notification et **l'interface s'ouvre dans le navigateur** (`http://localhost:7979`). Un double-clic sur l'icône la rouvre.
 
-REM Ligne de commande
-java -jar target\dx-light.jar info
-java -jar target\dx-light.jar color #FF8800
-java -jar target\dx-light.jar off
-java -jar target\dx-light.jar chase     & REM allume les LED une par une
-java -jar target\dx-light.jar sync      & REM synchro écran sans interface
+| Écran | Contenu |
+|---|---|
+| Accueil | mode (synchro, lumière du jour, couleur fixe, éteint), luminosité, couleur fixe, aperçu des LED en direct, état de la lampe |
+| Lumière du jour | frise de 24 h (ciel et horizon), points clés déplaçables à la souris, couleurs, coordonnées (ou « Utiliser ma position »), aperçu 24 s |
+| Synchro & couleurs | écran suivi, méthode de capture, cadences, lissage, gamma, seuil de noir, saturation… appliqués immédiatement |
+| Disposition | schéma du ruban, coin de départ, sens, LED par bord, test sur la bande |
+| Configuration | mode au démarrage, édition du fichier brut (vérifiée avant enregistrement), rechargement, journal, quitter |
+
+Options de lancement :
+
+```bat
+dx-light.bat --no-ui      & REM icône seule (démarrage avec Windows : raccourci dans shell:startup)
+dx-light.bat info         & REM informations de la lampe
+dx-light.bat color #FF8800
+dx-light.bat off
+dx-light.bat chase        & REM allume les LED une par une
+dx-light.bat sync         & REM synchro écran sans interface
 ```
 
-Menu de l'icône : synchro écran (double-clic pour basculer), couleur fixe, luminosité, éteindre, test de disposition, configuration, informations.
+Le port se change avec `-Ddxlight.port=8080`. Si l'application est déjà lancée, une seconde exécution ouvre simplement son interface.
 
-La lampe est **reconnectée automatiquement** après une mise en veille ou un débranchement (vérification toutes les 3 s).
+### API REST
+
+L'interface s'appuie sur une API locale (serveur HTTP du JDK, aucune dépendance), utilisable aussi en script :
+
+| Route | Rôle |
+|---|---|
+| `GET /api/status` | mode, lampe, horaires solaires du jour |
+| `POST /api/mode` `{"mode":"SYNC"}` | change de mode (`SYNC`, `STATIC`, `OFF`, `DAYLIGHT`, `LAYOUT_TEST`) |
+| `GET` / `PUT /api/config` | configuration complète en JSON (un `PUT` partiel ne modifie que les valeurs fournies) |
+| `POST /api/config/reload` | relit le fichier |
+| `GET` / `PUT /api/config/raw` | fichier brut (validé avant écriture) |
+| `GET /api/leds/stream` | couleurs des LED en direct (Server-Sent Events) |
+| `GET /api/sun?lat=&lon=&date=` | lever, midi solaire, coucher |
+| `POST /api/daylight/preview` | aperçu de la journée en 24 s |
+| `GET /api/logs`, `GET /api/displays`, `GET /api/layout`, `POST /api/quit` | journal, écrans, positions des LED, arrêt |
+
+Sécurité : écoute uniquement sur `127.0.0.1`, refus des requêtes dont l'en-tête `Host` n'est pas local, et en-tête `X-DxLight: 1` obligatoire pour toute modification (un site web tiers ne peut pas l'ajouter).
+
+```bat
+curl -X POST -H "X-DxLight: 1" -d "{\"mode\":\"DAYLIGHT\"}" http://localhost:7979/api/mode
+```
 
 ## Premier lancement : vérifier la disposition
 
@@ -120,10 +160,15 @@ fr.levente.dxlight
 ├── sync                disposition des LED, capture d'écran, lissage, moteur de synchro
 ├── daylight            calcul solaire, points clés de la journée, moteur « lumière du jour »
 ├── config              configuration persistée (.properties)
+├── api                 API REST, JSON, service de l'interface web
 └── ui                  icône et menu de la zone de notification
+
+frontend/               interface Angular (standalone, signals, SCSS), compilée par Maven dans le jar
 ```
 
-Pour ajouter une fonctionnalité, passez par `LightController`. Une API REST (Quarkus, par exemple) ou une autre interface n'a besoin que de lui.
+Pour ajouter une fonctionnalité, passez par `LightController` : la zone de notification, la ligne de commande et l'API REST ne font que l'appeler.
+
+Développement de l'interface : lancez l'application, puis `cd frontend` et `npm start` ; `ng serve` relaie `/api` vers `localhost:7979` (voir `proxy.conf.json`).
 
 ## Protocole (résumé)
 

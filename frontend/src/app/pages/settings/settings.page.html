@@ -1,0 +1,69 @@
+<h1>Configuration</h1>
+<p class="lead">Démarrage, fichier de configuration et journal de l'application.</p>
+
+@if (quitting()) {
+  <section class="card">
+    <h2>Application arrêtée</h2>
+    <p class="muted">DX Light Java s'est fermé. Relancez-le avec <code>dx-light.bat</code> ou l'exe.</p>
+  </section>
+} @else {
+  <div class="grid two">
+    <section class="card">
+      <h2>Démarrage</h2>
+      @if (store.config(); as c) {
+        <label class="field">
+          Mode au lancement de l'application
+          <select (change)="setStartupMode($event)">
+            @for (m of startupModes; track m.value) {
+              <option [value]="m.value" [selected]="m.value === c.startupMode">{{ m.label }}</option>
+            }
+          </select>
+        </label>
+      }
+      <p class="hint">
+        Pour lancer DX Light Java avec Windows sans ouvrir cette page, placez un raccourci vers
+        <code>dx-light.bat --no-ui</code> dans le dossier <code>shell:startup</code>.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Application</h2>
+      <p class="hint">Fichier de configuration : <code>{{ store.status()?.configFile }}</code></p>
+      <div class="actions">
+        <button type="button" class="btn" (click)="reload()">↻ Recharger la configuration</button>
+        <button type="button" class="btn danger" (click)="quit()">⏻ Quitter l'application</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="card editor">
+    <div class="head">
+      <h2>Fichier de configuration</h2>
+      <div class="actions">
+        <button type="button" class="btn" [disabled]="!rawDirty()" (click)="loadRaw()">Annuler</button>
+        <button type="button" class="btn primary" [disabled]="!rawDirty()" (click)="saveRaw()">Enregistrer le fichier</button>
+      </div>
+    </div>
+    <p class="hint">Le contenu est vérifié avant d'être enregistré : une erreur n'abîme pas la configuration en place.</p>
+    @if (rawError()) {
+      <div class="error">{{ rawError() }}</div>
+    }
+    <textarea spellcheck="false" [value]="raw()" (input)="onRawInput($event)" aria-label="Fichier de configuration"></textarea>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <h2>Journal</h2>
+      <div class="actions">
+        <label class="switch">
+          <input type="checkbox" [checked]="autoRefresh()" (change)="toggleAutoRefresh($event)" />
+          Actualiser automatiquement
+        </label>
+        <button type="button" class="btn" (click)="loadLogs()">Actualiser</button>
+      </div>
+    </div>
+    <p class="hint"><code>{{ logFile() }}</code></p>
+    <pre class="logs">@for (line of logs(); track $index) {<span [class]="logClass(line)">{{ line }}
+</span>}</pre>
+  </section>
+}

@@ -19,6 +19,12 @@
 
         <hid4java.version>0.8.0</hid4java.version>
         <jna.version>5.14.0</jna.version>
+
+        <!-- Interface Angular : Node est téléchargé par Maven dans frontend/node (rien à installer) -->
+        <frontend-plugin.version>1.15.1</frontend-plugin.version>
+        <node.version>v22.23.5</node.version>
+        <!-- mvn package -DskipFrontend : recompile seulement le Java (garde l'interface déjà construite) -->
+        <skipFrontend>false</skipFrontend>
         <junit.version>5.11.3</junit.version>
         <assertj.version>3.26.3</assertj.version>
     </properties>
@@ -54,6 +60,46 @@
     <build>
         <finalName>dx-light</finalName>
         <plugins>
+            <plugin>
+                <groupId>com.github.eirslett</groupId>
+                <artifactId>frontend-maven-plugin</artifactId>
+                <version>${frontend-plugin.version}</version>
+                <configuration>
+                    <workingDirectory>frontend</workingDirectory>
+                    <nodeVersion>${node.version}</nodeVersion>
+                    <skip>${skipFrontend}</skip>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>installer-node</id>
+                        <goals>
+                            <goal>install-node-and-npm</goal>
+                        </goals>
+                        <phase>generate-resources</phase>
+                    </execution>
+                    <execution>
+                        <id>npm-ci</id>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <phase>generate-resources</phase>
+                        <configuration>
+                            <arguments>ci --no-audit --no-fund</arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- Sortie dans target/classes/web : l'interface est embarquée dans le jar -->
+                        <id>build-angular</id>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <phase>generate-resources</phase>
+                        <configuration>
+                            <arguments>run build</arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>

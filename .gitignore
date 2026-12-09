@@ -6,3 +6,8 @@ target/
 .classpath
 .project
 .settings/
+
+# Interface Angular
+frontend/node_modules/
+frontend/node/
+frontend/.angular/

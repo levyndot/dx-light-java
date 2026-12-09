@@ -1,0 +1,53 @@
+.two {
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  margin-bottom: 1.25rem;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.editor {
+  margin-bottom: 1.25rem;
+}
+
+textarea {
+  width: 100%;
+  min-height: 420px;
+  font-family: 'Cascadia Code', Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.error {
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 50%, transparent);
+}
+
+.logs {
+  max-height: 380px;
+  overflow: auto;
+  margin: 0;
+  padding: 0.8rem;
+  border-radius: var(--radius-sm);
+  background: #0a0c12;
+  border: 1px solid var(--border);
+  white-space: pre-wrap;
+  word-break: break-all;
+
+  .warn {
+    color: #fbbf24;
+  }
+}

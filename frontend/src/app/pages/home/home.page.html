@@ -1,0 +1,63 @@
+<h1>Accueil</h1>
+<p class="lead">Choisissez ce que fait la bande ; l'aperçu montre les LED en temps réel.</p>
+
+<section class="modes">
+  @for (card of modes; track card.mode) {
+    <button type="button" class="mode-card" [class.active]="store.mode() === card.mode"
+            (click)="store.setMode(card.mode)">
+      <span class="icon" aria-hidden="true">{{ card.icon }}</span>
+      <span class="title">{{ card.title }}</span>
+      <span class="desc">{{ card.description }}</span>
+    </button>
+  }
+</section>
+
+<div class="grid layout">
+  <section class="card preview">
+    <h2>En direct</h2>
+    <app-strip-preview [positions]="store.layout()" [colors]="store.leds()" />
+  </section>
+
+  <div class="side">
+    <section class="card">
+      <h2>Luminosité</h2>
+      <app-slider-field label="Intensité" unit=" %" [min]="5" [max]="100" [step]="5"
+                        [value]="brightness()" (valueChange)="setBrightness($event)" />
+    </section>
+
+    <section class="card">
+      <h2>Couleur fixe</h2>
+      <div class="swatches">
+        @for (preset of presets; track preset) {
+          <button type="button" class="swatch" [style.background]="preset" [class.selected]="preset === staticColor()"
+                  [attr.aria-label]="'Couleur ' + preset" (click)="setStaticColor(preset)"></button>
+        }
+        <label class="custom" title="Autre couleur">
+          <input type="color" [value]="staticColor()" (change)="onColorInput($event)" aria-label="Autre couleur" />
+        </label>
+      </div>
+      <p class="hint">Choisir une couleur passe automatiquement en mode « Couleur fixe ».</p>
+    </section>
+
+    <section class="card info">
+      <h2>Lampe</h2>
+      @if (store.status()?.device; as device) {
+        <dl>
+          <dt>Modèle</dt><dd>{{ device.modelId }}</dd>
+          <dt>Firmware</dt><dd>{{ device.firmware }}</dd>
+          <dt>LED</dt><dd>{{ device.lamps }}</dd>
+          <dt>Écran</dt><dd>{{ device.displaySize }}"</dd>
+        </dl>
+      } @else {
+        <p class="muted">Lampe non détectée. Vérifiez le câble USB et que DX Light (le logiciel d'origine) est fermé.</p>
+      }
+      @if (sunSummary(); as sun) {
+        <div class="sun">
+          <span>☀ Lever <strong>{{ sun.sunrise }}</strong></span>
+          <span>Midi <strong>{{ sun.noon }}</strong></span>
+          <span>Coucher <strong>{{ sun.sunset }}</strong></span>
+        </div>
+      }
+    </section>
+  </div>
+</div>

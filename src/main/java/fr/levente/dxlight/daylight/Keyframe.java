@@ -98,11 +98,20 @@ public record Keyframe(Anchor anchor, int offsetMinutes, LocalTime clock, Rgb ho
         return ((minute % 1440) + 1440) % 1440;
     }
 
-    @Override
-    public String toString() {
-        String moment = anchor == Anchor.CLOCK
+    /** Moment au format texte : {@code lever-20}, {@code midi}, {@code 22:30}… */
+    public String moment() {
+        return anchor == Anchor.CLOCK
                 ? String.format(Locale.ROOT, "%02d:%02d", clock.getHour(), clock.getMinute())
                 : anchor.label() + (offsetMinutes == 0 ? "" : (offsetMinutes > 0 ? "+" : "") + offsetMinutes);
-        return moment + "=" + horizon.toHex() + (sky.equals(horizon) ? "" : "/" + sky.toHex());
+    }
+
+    /** Construit un point clé à partir de ses trois éléments (horizon et ciel au format #RRGGBB). */
+    public static Keyframe of(String moment, String horizon, String sky) {
+        return parse(moment + "=" + horizon + (sky == null || sky.isBlank() ? "" : "/" + sky));
+    }
+
+    @Override
+    public String toString() {
+        return moment() + "=" + horizon.toHex() + (sky.equals(horizon) ? "" : "/" + sky.toHex());
     }
 }

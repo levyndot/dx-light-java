@@ -1,0 +1,48 @@
+<aside class="sidebar">
+  <div class="brand">
+    <span class="ring" aria-hidden="true"></span>
+    <div>
+      <div class="name">DX Light</div>
+      <div class="sub">Java</div>
+    </div>
+  </div>
+
+  <nav>
+    @for (item of nav; track item.path) {
+      <a [routerLink]="item.path" routerLinkActive="active">
+        <span class="icon" aria-hidden="true">{{ item.icon }}</span>{{ item.label }}
+      </a>
+    }
+  </nav>
+
+  <div class="status">
+    @if (!store.reachable()) {
+      <span class="dot off"></span> Application injoignable
+    } @else if (store.connected()) {
+      <span class="dot on"></span> Lampe connectée
+    } @else {
+      <span class="dot wait"></span> Lampe déconnectée
+    }
+    <div class="mode">Mode : <strong>{{ modeLabel() }}</strong></div>
+    @if (store.saving()) {
+      <div class="hint">Enregistrement…</div>
+    }
+  </div>
+</aside>
+
+<main>
+  @if (!store.reachable()) {
+    <div class="banner">
+      L'application DX Light Java ne répond pas. Relancez <code>dx-light.bat</code> (ou l'exe), puis rechargez cette page.
+    </div>
+  }
+  <router-outlet />
+</main>
+
+<div class="toasts" aria-live="polite">
+  @for (toast of toasts.toasts(); track toast.id) {
+    <button type="button" class="toast" [class]="toast.kind" (click)="toasts.dismiss(toast.id)">
+      {{ toast.message }}
+    </button>
+  }
+</div>

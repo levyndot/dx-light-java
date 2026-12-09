@@ -23,6 +23,7 @@ import java.awt.SystemTray;
 import java.awt.TrayIcon;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.net.URI;
 import java.util.List;
 
 /**
@@ -34,12 +35,20 @@ public final class TrayApp {
 
     private final LightController controller;
     private final ConfigStore store;
+    private final URI interfaceUrl;
+    private final Runnable shutdown;
     private final CheckboxMenuItem syncItem = new CheckboxMenuItem("Synchro écran");
     private TrayIcon trayIcon;
 
-    public TrayApp(LightController controller, ConfigStore store) {
+    /**
+     * @param interfaceUrl adresse de l'interface web (ouverte par double-clic sur l'icône)
+     * @param shutdown     arrêt complet de l'application (serveur, lampe)
+     */
+    public TrayApp(LightController controller, ConfigStore store, URI interfaceUrl, Runnable shutdown) {
         this.controller = controller;
         this.store = store;
+        this.interfaceUrl = interfaceUrl;
+        this.shutdown = shutdown;
     }
 
     public void show() throws AWTException {
@@ -48,7 +57,7 @@ public final class TrayApp {
         }
         trayIcon = new TrayIcon(createIcon(), "DX Light Java", buildMenu());
         trayIcon.setImageAutoSize(true);
-        trayIcon.addActionListener(e -> toggleSync());
+        trayIcon.addActionListener(e -> openInterface());
         SystemTray.getSystemTray().add(trayIcon);
         refresh();
         if (!store.warnings().isEmpty()) {
@@ -59,6 +68,10 @@ public final class TrayApp {
     private PopupMenu buildMenu() {
         PopupMenu menu = new PopupMenu();
 
+        MenuItem open = item("Ouvrir l'interface", this::openInterface);
+        open.setFont(new java.awt.Font(java.awt.Font.DIALOG, java.awt.Font.BOLD, 12));
+        menu.add(open);
+        menu.addSeparator();
         syncItem.addItemListener(e -> toggleSync());
         menu.add(syncItem);
         menu.add(item("Couleur fixe…", this::chooseColor));
@@ -157,10 +170,24 @@ public final class TrayApp {
                 JOptionPane.INFORMATION_MESSAGE));
     }
 
+    /** Ouvre l'interface web dans le navigateur par défaut. */
+    public void openInterface() {
+        try {
+            Desktop.getDesktop().browse(interfaceUrl);
+        } catch (IOException | UnsupportedOperationException e) {
+            notifyError("Ouvrez l'interface à l'adresse " + interfaceUrl);
+        }
+    }
+
+    /** Retire l'icône (appelé à l'arrêt de l'application). */
+    public void remove() {
+        if (trayIcon != null) {
+            SystemTray.getSystemTray().remove(trayIcon);
+        }
+    }
+
     private void quit() {
-        SystemTray.getSystemTray().remove(trayIcon);
-        controller.close();
-        System.exit(0);
+        shutdown.run();
     }
 
     private void runSafely(Runnable action) {

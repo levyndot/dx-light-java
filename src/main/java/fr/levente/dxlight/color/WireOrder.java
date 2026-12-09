@@ -17,4 +17,13 @@ public enum WireOrder {
             case BGR -> new Rgb(c.b(), c.g(), c.r());
         };
     }
+
+    /** Opération inverse de {@link #apply} : retrouve la couleur logique à partir de celle envoyée au ruban. */
+    public Rgb invert(Rgb c) {
+        return switch (this) {
+            case GBR -> BRG.apply(c);
+            case BRG -> GBR.apply(c);
+            default -> apply(c); // les autres permutations sont leur propre inverse
+        };
+    }
 }

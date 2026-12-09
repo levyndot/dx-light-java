@@ -1,5 +1,6 @@
 package fr.levente.dxlight;
 
+import fr.levente.dxlight.api.ApiServer;
 import fr.levente.dxlight.color.Rgb;
 import fr.levente.dxlight.config.ConfigStore;
 import fr.levente.dxlight.device.DxLightDevice;
@@ -16,7 +17,8 @@ import java.util.concurrent.CountDownLatch;
  * Lanceur.
  *
  * <pre>
- *   java -jar dx-light.jar              → icône dans la zone de notification
+ *   java -jar dx-light.jar              → icône + interface web (http://localhost:7979)
+ *   java -jar dx-light.jar --no-ui      → icône seule, sans ouvrir le navigateur (démarrage de Windows)
  *   java -jar dx-light.jar info         → informations de la lampe
  *   java -jar dx-light.jar color #FF8800
  *   java -jar dx-light.jar off
@@ -34,7 +36,8 @@ public final class DxLightApp {
         ConfigStore store = ConfigStore.defaultLocation();
         LogSetup.toFile(store.file().resolveSibling("dx-light.log"));
         switch (command) {
-            case "tray" -> runTray(store);
+            case "tray" -> runTray(store, !List.of(args).contains("--no-ui"));
+            case "--no-ui" -> runTray(store, false);
             case "sync" -> runHeadlessSync(store);
             case "info" -> withDevice(device -> System.out.println(describe(device.readInfo())));
             case "color" -> withDevice(device -> {
@@ -51,10 +54,47 @@ public final class DxLightApp {
         }
     }
 
-    private static void runTray(ConfigStore store) throws Exception {
+    /**
+     * Mode normal : icône dans la zone de notification + interface web locale.
+     *
+     * @param openInterface ouvre l'interface dans le navigateur au démarrage
+     */
+    private static void runTray(ConfigStore store, boolean openInterface) throws Exception {
         LightController controller = new LightController(store, DxLightDevice::connect);
         controller.start();
-        new TrayApp(controller, store).show();
+
+        TrayApp[] tray = new TrayApp[1];
+        ApiServer[] api = new ApiServer[1];
+        Runnable shutdown = () -> {
+            if (tray[0] != null) {
+                tray[0].remove();
+            }
+            if (api[0] != null) {
+                api[0].close();
+            }
+            controller.close();
+            System.exit(0);
+        };
+        int port = Integer.getInteger("dxlight.port", ApiServer.DEFAULT_PORT);
+        try {
+            api[0] = new ApiServer(controller, store, logFile(store), port, shutdown);
+            api[0].start();
+        } catch (java.net.BindException e) {
+            // Une autre instance tourne déjà : on lui laisse la place et on ouvre son interface.
+            System.err.println("DX Light Java est déjà lancé (port " + port + " occupé).");
+            java.awt.Desktop.getDesktop().browse(java.net.URI.create("http://localhost:" + port + "/"));
+            controller.close();
+            System.exit(0);
+        }
+        tray[0] = new TrayApp(controller, store, api[0].url(), shutdown);
+        tray[0].show();
+        if (openInterface) {
+            tray[0].openInterface();
+        }
+    }
+
+    private static java.nio.file.Path logFile(ConfigStore store) {
+        return store.file().resolveSibling("dx-light0.log");
     }
 
     private static void runHeadlessSync(ConfigStore store) throws InterruptedException {

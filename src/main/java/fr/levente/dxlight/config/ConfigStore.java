@@ -66,6 +66,51 @@ public final class ConfigStore {
         return fromProperties(p, warnings);
     }
 
+    /** Contenu brut du fichier (pour l'éditeur de l'interface). */
+    public String readRaw() {
+        if (!Files.exists(file)) {
+            save(AppConfig.defaults());
+        }
+        try {
+            return Files.readString(file, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Lecture de " + file + " impossible", e);
+        }
+    }
+
+    /**
+     * Remplace le fichier par un contenu saisi à la main, après l'avoir validé.
+     *
+     * @throws IllegalArgumentException si le contenu est invalide (le fichier n'est alors pas modifié)
+     */
+    public AppConfig writeRaw(String content) {
+        Properties p = new Properties();
+        try {
+            p.load(new java.io.StringReader(content));
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Contenu illisible : " + e.getMessage(), e);
+        }
+        List<String> problems = new ArrayList<>();
+        AppConfig parsed;
+        try {
+            parsed = fromProperties(p, problems);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("Fichier non enregistré. " + e.getMessage(), e);
+        }
+        if (!problems.isEmpty()) {
+            throw new IllegalArgumentException("Fichier non enregistré. "
+                    + String.join(" ", problems).replace(" Journée par défaut utilisée.", ""));
+        }
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, content, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Écriture de " + file + " impossible", e);
+        }
+        warnings.clear();
+        return parsed;
+    }
+
     /** Erreurs du dernier chargement (vide si tout allait bien). */
     public List<String> warnings() {
         return List.copyOf(warnings);
@@ -241,16 +286,38 @@ public final class ConfigStore {
 
     private static int intOf(Properties p, String key, int fallback) {
         String v = p.getProperty(key);
-        return v == null || v.isBlank() ? fallback : Integer.parseInt(v.trim());
+        if (v == null || v.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Integer.parseInt(v.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(key + " : nombre entier attendu, « " + v.trim() + " » trouvé", e);
+        }
     }
 
     private static double doubleOf(Properties p, String key, double fallback) {
         String v = p.getProperty(key);
-        return v == null || v.isBlank() ? fallback : Double.parseDouble(v.trim().replace(',', '.'));
+        if (v == null || v.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Double.parseDouble(v.trim().replace(',', '.'));
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(key + " : nombre attendu, « " + v.trim() + " » trouvé", e);
+        }
     }
 
     private static <E extends Enum<E>> E enumOf(Properties p, String key, Class<E> type, E fallback) {
         String v = p.getProperty(key);
-        return v == null || v.isBlank() ? fallback : Enum.valueOf(type, v.trim().toUpperCase(Locale.ROOT));
+        if (v == null || v.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Enum.valueOf(type, v.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(key + " : valeur « " + v.trim() + " » inconnue (attendu : "
+                    + String.join(", ", java.util.Arrays.stream(type.getEnumConstants()).map(Enum::name).toList()) + ")", e);
+        }
     }
 }

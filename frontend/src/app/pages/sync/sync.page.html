@@ -1,0 +1,87 @@
+<h1>Synchro &amp; couleurs</h1>
+<p class="lead">Chaque réglage est appliqué et enregistré immédiatement : observez l'effet sur la bande.</p>
+
+@if (store.config(); as c) {
+  <div class="grid layout">
+    <div class="column">
+      <section class="card">
+        <h2>Capture de l'écran</h2>
+        <div class="fields">
+          <label class="field">
+            Écran suivi
+            <select (change)="setSync('display', +selectValue($event))">
+              @for (d of store.displays(); track d.index) {
+                <option [value]="d.index" [selected]="d.index === c.sync.display">{{ d.label }}</option>
+              }
+            </select>
+          </label>
+          <label class="field">
+            Méthode de capture
+            <select (change)="setSync('capture', $any(selectValue($event)))">
+              @for (m of captureModes; track m.value) {
+                <option [value]="m.value" [selected]="m.value === c.sync.capture">{{ m.label }}</option>
+              }
+            </select>
+          </label>
+          <app-slider-field label="Images capturées par seconde" [min]="10" [max]="120" [step]="5"
+                            [value]="c.sync.fps" hint="Plus c'est haut, plus l'image envoyée est fraîche."
+                            (valueChange)="setSync('fps', $event)" />
+          <app-slider-field label="Images envoyées à la lampe par seconde" [min]="10" [max]="60" [step]="1"
+                            [value]="c.sync.maxSendFps"
+                            hint="Au-delà de 30, la lampe mélange les trames et affiche des couleurs parasites."
+                            (valueChange)="setSync('maxSendFps', $event)" />
+          <app-slider-field label="Plages de couleur par image" [min]="8" [max]="92" [step]="1"
+                            [value]="c.sync.maxSegments"
+                            hint="Au-delà de ~50, le tampon de la lampe déborde et elle se fige."
+                            (valueChange)="setSync('maxSegments', $event)" />
+          <app-slider-field label="Lissage des transitions" [min]="0" [max]="0.9" [step]="0.05" [decimals]="2"
+                            [value]="c.sync.smoothing" hint="0 = instantané ; 0,9 = transitions très douces."
+                            (valueChange)="setSync('smoothing', $event)" />
+        </div>
+      </section>
+    </div>
+
+    <div class="column">
+      <section class="card">
+        <h2>Aperçu</h2>
+        <app-strip-preview [positions]="store.layout()" [colors]="store.leds()" />
+        @if (store.mode() !== 'SYNC') {
+          <button type="button" class="btn primary" (click)="store.setMode('SYNC')">Activer la synchro écran</button>
+        }
+      </section>
+
+      <section class="card">
+        <h2>Couleurs</h2>
+        <div class="fields">
+          <app-slider-field label="Luminosité" unit=" %" [min]="5" [max]="100" [step]="5"
+                            [value]="c.color.brightness * 100" (valueChange)="setColor('brightness', $event / 100)" />
+          <app-slider-field label="Saturation" [min]="0.5" [max]="2" [step]="0.05" [decimals]="2"
+                            [value]="c.color.saturation" hint="Au-dessus de 1, les couleurs sont plus vives."
+                            (valueChange)="setColor('saturation', $event)" />
+          <app-slider-field label="Gamma" [min]="1" [max]="3" [step]="0.1" [decimals]="1" [value]="c.color.gamma"
+                            hint="Plus haut = zones sombres plus éteintes. 2,2 correspond à la perception de l'œil."
+                            (valueChange)="setColor('gamma', $event)" />
+          <app-slider-field label="Seuil de noir" [min]="0" [max]="60" [value]="c.color.blackThreshold"
+                            hint="En dessous, la LED s'éteint (fenêtres sombres, thèmes foncés)."
+                            (valueChange)="setColor('blackThreshold', $event)" />
+          <app-slider-field label="Fondu au-dessus du seuil" [min]="0" [max]="80" [value]="c.color.darkFade"
+                            hint="Évite un passage brutal entre éteint et allumé."
+                            (valueChange)="setColor('darkFade', $event)" />
+          <label class="switch">
+            <input type="checkbox" [checked]="c.color.powerLimit" (change)="setColor('powerLimit', checked($event))" />
+            Limiter la puissance (R+G+B ≤ 255 par LED)
+          </label>
+          <p class="hint">À désactiver seulement avec une alimentation adaptée : 92 LED en blanc dépassent ce qu'un port USB fournit.</p>
+          <label class="field">
+            Ordre des fils du ruban
+            <select (change)="setColor('wireOrder', $any(selectValue($event)))">
+              @for (w of wireOrders; track w) {
+                <option [value]="w" [selected]="w === c.color.wireOrder">{{ w }}</option>
+              }
+            </select>
+          </label>
+        </div>
+      </section>
+    </div>
+  </div>
+}
