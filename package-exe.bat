@@ -9,8 +9,13 @@ REM ---------------------------------------------------------------------------
 setlocal
 cd /d "%~dp0"
 
+REM Version lue dans le pom (sans -SNAPSHOT : jpackage n'accepte que des chiffres).
+for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "([xml](Get-Content pom.xml)).project.version"`) do set "VERSION=%%v"
+set "APP_VERSION=%VERSION:-SNAPSHOT=%"
+echo Version %APP_VERSION%
+
 echo [1/3] Compilation (Java + interface Angular)...
-call mvn -q clean package
+call mvn -B -q clean package
 if errorlevel 1 (
     echo Echec de la compilation Maven.
     exit /b 1
@@ -26,7 +31,7 @@ REM Modules Java embarques : interface (desktop), journaux (logging), serveur we
 REM JNA / hid4java (unsupported). Le runtime fait ainsi ~60 Mo au lieu de ~200 Mo.
 jpackage --type app-image ^
     --name "DX Light Java" ^
-    --app-version 0.1.0 ^
+    --app-version %APP_VERSION% ^
     --vendor "Levente Nagy" ^
     --description "Pilote du retroeclairage d ecran DX Light" ^
     --icon src\packaging\dx-light.ico ^

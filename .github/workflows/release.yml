@@ -1,0 +1,79 @@
+# Publication d'une release à chaque tag « v* » poussé (ex. : git tag v0.2.0 && git push origin v0.2.0).
+#
+# Sur une machine Windows de GitHub :
+#   1. vérifie que la version du pom correspond au tag ;
+#   2. compile (Java + interface Angular) et lance les tests ;
+#   3. construit le dossier autonome (Java embarqué) avec package-exe.bat et le zippe ;
+#   4. crée la release (ou la complète si elle existe déjà) avec le zip, le jar et les notes.
+#
+# Notes de version : docs/releases/<tag>.md s'il existe, sinon notes générées par GitHub à partir des commits.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Récupération des sources
+        uses: actions/checkout@v6
+
+      - name: Installation de Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Vérification de la version
+        id: version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart("v")
+          $pom = ([xml](Get-Content pom.xml)).project.version
+          if ($pom -ne $version) {
+            Write-Error "Le tag $tag ne correspond pas à la version du pom ($pom). Mettez <version>$version</version> dans pom.xml."
+            exit 1
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Compilation, tests et dossier autonome
+        shell: cmd
+        run: call package-exe.bat
+
+      - name: Préparation des fichiers de la release
+        shell: pwsh
+        run: |
+          $v = "${{ steps.version.outputs.version }}"
+          New-Item -ItemType Directory -Force release | Out-Null
+          Compress-Archive -Path "target\dist\DX Light Java" -DestinationPath "release\DX-Light-Java-$v-windows.zip"
+          Copy-Item target\dx-light.jar "release\dx-light-$v.jar"
+          Get-ChildItem release | Format-Table Name, Length
+
+      - name: Publication de la release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Continue"  # « gh release view » échoue normalement si la release n'existe pas encore
+          $tag = "${{ github.ref_name }}"
+          $v = "${{ steps.version.outputs.version }}"
+          $files = Get-ChildItem release | ForEach-Object { $_.FullName }
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            # Release déjà créée à la main : on y ajoute (ou remplace) les fichiers.
+            gh release upload $tag @files --clobber
+          } elseif (Test-Path "docs\releases\$tag.md") {
+            gh release create $tag @files --title "DX Light Java $v" --notes-file "docs\releases\$tag.md" --verify-tag
+          } else {
+            gh release create $tag @files --title "DX Light Java $v" --generate-notes --verify-tag
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

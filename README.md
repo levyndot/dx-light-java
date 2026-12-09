@@ -40,6 +40,20 @@ Produit `target\dist\DX Light Java\DX Light Java.exe`, avec son propre Java emba
 
 L'exe n'est pas signé : sur un poste protégé (AppLocker, règles Defender, Contrôle intelligent des applications), Windows peut refuser de le lancer avec le message « Windows ne parvient pas à accéder au périphérique, au chemin d'accès ou au fichier spécifié ». Utilisez alors `DX Light Java.bat`, placé à côté : il lance la même application avec le `javaw.exe` embarqué, signé par l'éditeur du JDK.
 
+### Publier une release
+
+Les releases sont construites par GitHub Actions (`.github/workflows/release.yml`) :
+
+1. mettez la version dans `pom.xml` (ex. `<version>0.2.0</version>`) et, si vous le souhaitez, les notes dans `docs/releases/v0.2.0.md` ;
+2. commitez, puis poussez un tag du même numéro :
+
+```powershell
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+GitHub compile et teste le projet sur Windows, construit le dossier autonome, puis publie la release avec `DX-Light-Java-0.2.0-windows.zip` (à dézipper et lancer, aucun Java requis), `dx-light-0.2.0.jar` et les sources. Le build échoue si le tag ne correspond pas à la version du pom.
+
 ## Utilisation
 
 Lancez `dx-light.bat` (ou l'exe) : l'icône apparaît dans la zone de notification et **l'interface s'ouvre dans le navigateur** (`http://localhost:7979`). Un double-clic sur l'icône la rouvre.
