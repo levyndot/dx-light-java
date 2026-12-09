@@ -64,6 +64,9 @@ public final class ConfigStore {
                          layout.offset    : décalage en LED si le ruban ne commence pas pile au coin
                          sync.display     : -1 = écran principal de Windows, sinon index (voir dx-light0.log)
                          sync.capture     : AUTO (DXGI puis GDI puis Robot) | DXGI | GDI | ROBOT
+                         sync.maxSegments : plages de couleur max par image (48 ; la lampe se bloque si on en envoie trop)
+                         sync.fps         : images capturées par seconde
+                         sync.maxSendFps  : images envoyées à la lampe par seconde, au plus (30 ; au-delà, couleurs parasites)
                          layout.depth     : profondeur de la zone capturée (fraction de l'écran, 0.05 à 0.5)
                          color.blackThreshold : sous ce niveau (canal le plus fort, 0-255) la LED s'éteint
                          color.darkFade   : plage au-dessus du seuil où la LED remonte progressivement
@@ -94,6 +97,8 @@ public final class ConfigStore {
                 intOf(p, "sync.display", d.displayIndex()),
                 enumOf(p, "sync.capture", CaptureMode.class, d.captureMode()),
                 intOf(p, "sync.fps", d.fps()),
+                intOf(p, "sync.maxSegments", d.maxSegments()),
+                intOf(p, "sync.maxSendFps", d.maxSendFps()),
                 doubleOf(p, "sync.smoothing", d.smoothing()),
                 doubleOf(p, "color.brightness", d.brightness()),
                 doubleOf(p, "color.saturation", d.saturation()),
@@ -120,6 +125,8 @@ public final class ConfigStore {
         p.setProperty("sync.display", String.valueOf(c.displayIndex()));
         p.setProperty("sync.capture", c.captureMode().name());
         p.setProperty("sync.fps", String.valueOf(c.fps()));
+        p.setProperty("sync.maxSegments", String.valueOf(c.maxSegments()));
+        p.setProperty("sync.maxSendFps", String.valueOf(c.maxSendFps()));
         p.setProperty("sync.smoothing", String.valueOf(c.smoothing()));
         p.setProperty("color.brightness", String.valueOf(c.brightness()));
         p.setProperty("color.saturation", String.valueOf(c.saturation()));

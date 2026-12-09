@@ -34,6 +34,7 @@ public final class DxLightDevice implements AutoCloseable {
     private final Thread reader;
 
     private volatile boolean running = true;
+    private volatile boolean writeFailed;
     private volatile Consumer<Boolean> syncStatusListener = status -> { };
     private DeviceInfo info;
 
@@ -158,8 +159,19 @@ public final class DxLightDevice implements AutoCloseable {
     }
 
     private void writeChunks(byte[] frame) {
-        for (int offset = 0; offset < frame.length; offset += HidTransport.REPORT_SIZE) {
-            transport.write(Arrays.copyOfRange(frame, offset, Math.min(frame.length, offset + HidTransport.REPORT_SIZE)));
+        if (writeFailed) {
+            throw new IllegalStateException("Lampe hors service, reconnexion en attente");
+        }
+        try {
+            for (int offset = 0; offset < frame.length; offset += HidTransport.REPORT_SIZE) {
+                transport.write(Arrays.copyOfRange(frame, offset, Math.min(frame.length, offset + HidTransport.REPORT_SIZE)));
+            }
+        } catch (RuntimeException e) {
+            // La lampe n'accepte plus de données (firmware saturé) : on la déclare hors service pour que
+            // LightController ferme la connexion et la rouvre, au lieu de rester figé.
+            writeFailed = true;
+            LOG.log(System.Logger.Level.WARNING, "Écriture USB échouée, la lampe va être reconnectée : {0}", e.getMessage());
+            throw e;
         }
     }
 
@@ -194,8 +206,9 @@ public final class DxLightDevice implements AutoCloseable {
         return Math.max(min, Math.min(max, value));
     }
 
+    /** Faux si la lecture USB s'est arrêtée ou si une écriture a échoué : il faut reconnecter. */
     public boolean isAlive() {
-        return running;
+        return running && !writeFailed;
     }
 
     @Override

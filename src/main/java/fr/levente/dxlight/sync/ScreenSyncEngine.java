@@ -30,6 +30,9 @@ public final class ScreenSyncEngine implements AutoCloseable {
     private final ColorProcessor processor;
     private final Consumer<List<LedSegment>> output;
     private final long periodNanos;
+    private final int maxSegments;
+    /** Écart minimal entre deux envois : au-delà de ~30 trames/s, la lampe mélange les trames. */
+    private final long minSendIntervalNanos;
 
     /** Boîte aux lettres d'une seule place : toujours l'image la plus récente. */
     private final BlockingQueue<List<LedSegment>> latest = new ArrayBlockingQueue<>(1);
@@ -39,9 +42,28 @@ public final class ScreenSyncEngine implements AutoCloseable {
     private Thread captureThread;
     private Thread sendThread;
     private volatile List<Rgb> lastRaw = List.of();
+    /** Fin du dernier tour de capture : sert à détecter un fil de capture bloqué. */
+    private volatile long lastCaptureLoop = System.nanoTime();
+    private boolean stallReported;
+    private static final long STALL_NS = TimeUnit.SECONDS.toNanos(3);
 
     public ScreenSyncEngine(ScreenSampler sampler, LedLayout layout, double smoothing,
                             ColorProcessor processor, int fps, Consumer<List<LedSegment>> output) {
+        this(sampler, layout, smoothing, processor, fps, SegmentEncoder.DEFAULT_MAX_SEGMENTS, DEFAULT_MAX_SEND_FPS, output);
+    }
+
+    /** Cadence d'envoi maximale par défaut, validée sur la lampe 000609 (60 provoque des couleurs parasites). */
+    public static final int DEFAULT_MAX_SEND_FPS = 30;
+
+    /**
+     * @param fps          cadence de capture
+     * @param maxSegments  nombre maximal de segments par trame (le tampon de la lampe est limité)
+     * @param maxSendFps   cadence maximale d'envoi à la lampe (on envoie toujours l'image la plus récente)
+     */
+    public ScreenSyncEngine(ScreenSampler sampler, LedLayout layout, double smoothing, ColorProcessor processor,
+                            int fps, int maxSegments, int maxSendFps, Consumer<List<LedSegment>> output) {
+        this.maxSegments = maxSegments;
+        this.minSendIntervalNanos = TimeUnit.SECONDS.toNanos(1) / Math.max(1, maxSendFps);
         this.sampler = sampler;
         this.zones = layout.zones();
         this.smoother = new ColorSmoother(smoothing);
@@ -59,8 +81,8 @@ public final class ScreenSyncEngine implements AutoCloseable {
         latest.clear();
         captureThread = Thread.ofPlatform().daemon().name("dxlight-capture").start(this::captureLoop);
         sendThread = Thread.ofPlatform().daemon().name("dxlight-send").start(this::sendLoop);
-        LOG.log(System.Logger.Level.INFO, "Synchro écran démarrée ({0} LED, période {1} ms)",
-                zones.size(), TimeUnit.NANOSECONDS.toMillis(periodNanos));
+        LOG.log(System.Logger.Level.INFO, "Synchro écran démarrée ({0} LED, capture toutes les {1} ms, envoi au plus toutes les {2} ms)",
+                zones.size(), TimeUnit.NANOSECONDS.toMillis(periodNanos), TimeUnit.NANOSECONDS.toMillis(minSendIntervalNanos));
     }
 
     public synchronized void stop() {
@@ -90,7 +112,7 @@ public final class ScreenSyncEngine implements AutoCloseable {
         // Lissage APRÈS correction : on mélange les intensités réellement envoyées aux LED.
         // Lissé avant le gamma, un passage rouge → bleu traversait un violet très assombri (effet "fondu au noir").
         List<Rgb> processed = raw.stream().map(processor::process).toList();
-        return SegmentEncoder.encode(smoother.apply(processed));
+        return SegmentEncoder.encode(smoother.apply(processed), maxSegments);
     }
 
     // ------------------------------------------------------------------ fils d'exécution
@@ -111,6 +133,7 @@ public final class ScreenSyncEngine implements AutoCloseable {
             } catch (RuntimeException e) {
                 stats.error(e);
             }
+            lastCaptureLoop = System.nanoTime();
             next += periodNanos;
             long wait = next - System.nanoTime();
             if (wait > 0) {
@@ -122,13 +145,21 @@ public final class ScreenSyncEngine implements AutoCloseable {
     }
 
     private void sendLoop() {
+        long lastSend = 0;
         while (running) {
             try {
+                long wait = lastSend + minSendIntervalNanos - System.nanoTime();
+                if (lastSend != 0 && wait > 0) {
+                    TimeUnit.NANOSECONDS.sleep(wait);
+                }
                 List<LedSegment> frame = latest.poll(200, TimeUnit.MILLISECONDS);
                 if (frame == null) {
+                    detectStall();
                     continue;
                 }
+                stallReported = false;
                 long start = System.nanoTime();
+                lastSend = start;
                 output.accept(frame);
                 stats.sent(System.nanoTime() - start, frame);
             } catch (InterruptedException e) {
@@ -137,6 +168,20 @@ public final class ScreenSyncEngine implements AutoCloseable {
             } catch (RuntimeException e) {
                 stats.error(e);
             }
+        }
+    }
+
+    /** Si la capture ne tourne plus depuis 3 s, journalise une fois l'endroit exact où elle est bloquée. */
+    private void detectStall() {
+        long idle = System.nanoTime() - lastCaptureLoop;
+        if (idle > STALL_NS && !stallReported && captureThread.isAlive()) {
+            stallReported = true;
+            StringBuilder trace = new StringBuilder();
+            for (StackTraceElement element : captureThread.getStackTrace()) {
+                trace.append(System.lineSeparator()).append("    at ").append(element);
+            }
+            LOG.log(System.Logger.Level.WARNING, "La capture ne produit plus d''images depuis {0} s. Fil de capture :{1}",
+                    TimeUnit.NANOSECONDS.toSeconds(idle), trace);
         }
     }
 

@@ -29,7 +29,7 @@ class ConfigStoreTest {
         ConfigStore store = new ConfigStore(dir.resolve("config.properties"));
         AppConfig config = new AppConfig(
                 new LedLayout(30, 18, 0, 18, LedLayout.Corner.TOP_RIGHT, LedLayout.Direction.COUNTER_CLOCKWISE, 3, 0.2),
-                1, CaptureMode.GDI, 45, 0.3, 0.8, 1.5, 15, 20, 2.0, false, WireOrder.GRB, Rgb.fromHex("#FF8800"),
+                1, CaptureMode.GDI, 45, 40, 25, 0.3, 0.8, 1.5, 15, 20, 2.0, false, WireOrder.GRB, Rgb.fromHex("#FF8800"),
                 AppConfig.StartupMode.STATIC);
 
         store.save(config);

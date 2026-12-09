@@ -27,6 +27,36 @@ class SyncPipelineTest {
     }
 
     @Test
+    void detailedFrameIsReducedToTheSegmentLimitWithoutGaps() {
+        List<Rgb> gradient = new ArrayList<>();
+        for (int i = 0; i < 92; i++) {
+            gradient.add(new Rgb(i * 2, 255 - i * 2, i % 7 * 30));   // 92 couleurs toutes différentes
+        }
+
+        List<LedSegment> segments = SegmentEncoder.encode(gradient, 48);
+
+        assertThat(segments).hasSizeLessThanOrEqualTo(48);
+        assertThat(segments.getFirst().start()).isEqualTo(1);
+        assertThat(segments.getLast().end()).isEqualTo(92);
+        for (int i = 1; i < segments.size(); i++) {
+            assertThat(segments.get(i).start()).isEqualTo(segments.get(i - 1).end() + 1);
+        }
+    }
+
+    @Test
+    void mergingKeepsStrongContrasts() {
+        Rgb red = new Rgb(255, 0, 0);
+        Rgb almostRed = new Rgb(250, 0, 0);
+        Rgb blue = new Rgb(0, 0, 255);
+
+        List<LedSegment> segments = SegmentEncoder.encode(List.of(red, almostRed, blue), 2);
+
+        // Les deux rouges proches sont fusionnés, le bleu reste séparé
+        assertThat(segments).hasSize(2);
+        assertThat(segments.get(1)).isEqualTo(new LedSegment(3, blue, 3));
+    }
+
+    @Test
     void smootherConvergesTowardsTheTarget() {
         ColorSmoother smoother = new ColorSmoother(0.5);
         smoother.apply(List.of(Rgb.BLACK));

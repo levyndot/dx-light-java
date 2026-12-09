@@ -5,6 +5,8 @@ import fr.levente.dxlight.color.Rgb;
 import fr.levente.dxlight.color.WireOrder;
 import fr.levente.dxlight.sync.CaptureMode;
 import fr.levente.dxlight.sync.LedLayout;
+import fr.levente.dxlight.sync.ScreenSyncEngine;
+import fr.levente.dxlight.sync.SegmentEncoder;
 
 /**
  * Configuration complète de l'application (persistée par {@link ConfigStore}).
@@ -14,6 +16,8 @@ public record AppConfig(
         int displayIndex,
         CaptureMode captureMode,
         int fps,
+        int maxSegments,
+        int maxSendFps,
         double smoothing,
         double brightness,
         double saturation,
@@ -32,12 +36,12 @@ public record AppConfig(
     public static final int PRIMARY_DISPLAY = -1;
 
     public AppConfig withDisplayIndex(int index) {
-        return new AppConfig(layout, index, captureMode, fps, smoothing, brightness, saturation, blackThreshold,
+        return new AppConfig(layout, index, captureMode, fps, maxSegments, maxSendFps, smoothing, brightness, saturation, blackThreshold,
                 darkFade, gamma, powerLimit, wireOrder, staticColor, startupMode);
     }
 
     public static AppConfig defaults() {
-        return new AppConfig(LedLayout.defaultFor27Inch(), PRIMARY_DISPLAY, CaptureMode.AUTO, 30, 0.3, 1.0, 1.2, 15, 30, 2.2, true,
+        return new AppConfig(LedLayout.defaultFor27Inch(), PRIMARY_DISPLAY, CaptureMode.AUTO, 30, SegmentEncoder.DEFAULT_MAX_SEGMENTS, ScreenSyncEngine.DEFAULT_MAX_SEND_FPS, 0.3, 1.0, 1.2, 15, 30, 2.2, true,
                 WireOrder.RGB, Rgb.fromHex("#0000FF"), StartupMode.SYNC);
     }
 
@@ -54,17 +58,17 @@ public record AppConfig(
     }
 
     public AppConfig withStaticColor(Rgb color) {
-        return new AppConfig(layout, displayIndex, captureMode, fps, smoothing, brightness, saturation, blackThreshold,
+        return new AppConfig(layout, displayIndex, captureMode, fps, maxSegments, maxSendFps, smoothing, brightness, saturation, blackThreshold,
                 darkFade, gamma, powerLimit, wireOrder, color, startupMode);
     }
 
     public AppConfig withBrightness(double value) {
-        return new AppConfig(layout, displayIndex, captureMode, fps, smoothing, value, saturation, blackThreshold,
+        return new AppConfig(layout, displayIndex, captureMode, fps, maxSegments, maxSendFps, smoothing, value, saturation, blackThreshold,
                 darkFade, gamma, powerLimit, wireOrder, staticColor, startupMode);
     }
 
     public AppConfig withStartupMode(StartupMode mode) {
-        return new AppConfig(layout, displayIndex, captureMode, fps, smoothing, brightness, saturation, blackThreshold,
+        return new AppConfig(layout, displayIndex, captureMode, fps, maxSegments, maxSendFps, smoothing, brightness, saturation, blackThreshold,
                 darkFade, gamma, powerLimit, wireOrder, staticColor, mode);
     }
 }

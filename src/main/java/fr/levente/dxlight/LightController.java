@@ -142,7 +142,7 @@ public final class LightController implements AutoCloseable {
                 // ce qui sort la lampe d'un éventuel état "éteint" laissé par une commande 0x97.
                 device.setColor(Rgb.BLACK, lamps);
                 engine = new ScreenSyncEngine(obtainSampler(), config.layout(),
-                        config.smoothing(), processor, config.fps(), device::sendSyncFrame);
+                        config.smoothing(), processor, config.fps(), config.maxSegments(), config.maxSendFps(), device::sendSyncFrame);
                 engine.start();
             }
             case STATIC -> device.setColor(config.staticColorProcessor().process(config.staticColor()), lamps);

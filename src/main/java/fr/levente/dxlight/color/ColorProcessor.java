@@ -50,13 +50,22 @@ public record ColorProcessor(double brightness, double saturation, int blackThre
             c = new Rgb(applyGamma(c.r()), applyGamma(c.g()), applyGamma(c.b()));
         }
         if (powerLimit && c.sum() > MAX_CHANNEL_SUM) {
-            c = c.scale((double) MAX_CHANNEL_SUM / c.sum());
-            // L'arrondi peut dépasser de 1 ou 2 : on corrige par troncature.
-            while (c.sum() > MAX_CHANNEL_SUM) {
-                c = new Rgb(Math.max(0, c.r() - 1), c.g(), c.b());
-            }
+            c = limitPower(c);
         }
         return wireOrder.apply(c);
+    }
+
+    /**
+     * Ramène R+G+B à 255 au plus en conservant les proportions. L'arrondi à l'inférieur de chaque canal
+     * garantit mathématiquement une somme ≤ 255 (pas de boucle de correction : l'ancienne version tournait
+     * à l'infini sur un cyan, dont le rouge est déjà à 0).
+     */
+    static Rgb limitPower(Rgb c) {
+        int sum = c.sum();
+        if (sum <= MAX_CHANNEL_SUM) {
+            return c;
+        }
+        return new Rgb(c.r() * MAX_CHANNEL_SUM / sum, c.g() * MAX_CHANNEL_SUM / sum, c.b() * MAX_CHANNEL_SUM / sum);
     }
 
     /** Éteint sous le seuil, puis remonte linéairement sur {@code darkFade} niveaux. */

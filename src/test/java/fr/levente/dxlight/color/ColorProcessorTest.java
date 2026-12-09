@@ -86,6 +86,27 @@ class ColorProcessorTest {
     }
 
     @Test
+    void cyanWithRoundingLeftoverDoesNotLoopForever() {
+        // Cas réel (vidéo de test ambilight) : rouge à 0, vert + bleu au-dessus de 255
+        assertThat(ColorProcessor.limitPower(new Rgb(0, 255, 255))).isEqualTo(new Rgb(0, 127, 127));
+        assertThat(ColorProcessor.limitPower(new Rgb(0, 129, 128)).sum()).isLessThanOrEqualTo(255);
+    }
+
+    @Test
+    void powerLimitHoldsForEveryPossibleColor() {
+        for (int r = 0; r < 256; r += 3) {
+            for (int g = 0; g < 256; g++) {
+                for (int b = 0; b < 256; b++) {
+                    Rgb out = ColorProcessor.limitPower(new Rgb(r, g, b));
+                    if (out.sum() > 255) {
+                        throw new AssertionError("Dépassement pour " + r + "," + g + "," + b + " → " + out);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void hexRoundTrip() {
         assertThat(Rgb.fromHex("#1a2B3c").toHex()).isEqualTo("#1A2B3C");
     }

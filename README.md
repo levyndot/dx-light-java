@@ -66,7 +66,9 @@ Fichier : `%APPDATA%\dx-light-java\config.properties` (créé au premier lanceme
 | `layout.depth` | 0.12 | profondeur de la zone d'écran analysée par LED |
 | `sync.display` | -1 | écran à suivre (-1 = écran principal, sinon index listé dans le log) |
 | `sync.capture` | `AUTO` | méthode de capture : `AUTO` (DXGI, puis GDI, puis Robot), `DXGI`, `GDI`, `ROBOT` |
-| `sync.fps` | 30 | images par seconde |
+| `sync.fps` | 30 | images capturées par seconde |
+| `sync.maxSendFps` | 30 | images envoyées à la lampe par seconde, au plus : au-delà, la lampe mélange les trames (couleurs parasites) |
+| `sync.maxSegments` | 48 | plages de couleur max par image : au-delà, la lampe sature et se bloque |
 | `sync.smoothing` | 0.3 | inertie des transitions (0 = instantané, 0.9 = très doux) |
 | `color.brightness` | 1.0 | luminosité logicielle |
 | `color.saturation` | 1.2 | renforce les couleurs |
