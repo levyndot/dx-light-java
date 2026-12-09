@@ -80,8 +80,11 @@ public final class DxgiScreenSampler implements ScreenSampler {
 
     /** Largeur maximale de la vignette lue sur le processeur. */
     private static final int MAX_THUMB_WIDTH = 256;
-    /** Attente maximale d'une nouvelle image (ms) ; au-delà on garde les couleurs précédentes. */
-    private static final int ACQUIRE_TIMEOUT_MS = 50;
+    /**
+     * Pas d'attente : si l'écran n'a pas changé depuis le dernier passage, on garde les couleurs précédentes.
+     * (Une attente bloquante faussait les mesures et retardait l'arrêt de la synchro.)
+     */
+    private static final int ACQUIRE_TIMEOUT_MS = 0;
 
     static {
         Native.setProtected(true);
@@ -406,6 +409,13 @@ public final class DxgiScreenSampler implements ScreenSampler {
         }
     }
 
+    private static void releaseLogged(String name, Pointer object) {
+        if (object != null) {
+            LOG.log(System.Logger.Level.DEBUG, "Libération DXGI : {0}", name);
+            release(object);
+        }
+    }
+
     private static void check(int hr, String what) {
         if (hr != S_OK) {
             throw new IllegalStateException(what + " a échoué (HRESULT 0x" + Integer.toHexString(hr).toUpperCase() + ")");
@@ -432,14 +442,15 @@ public final class DxgiScreenSampler implements ScreenSampler {
     @Override
     public synchronized void close() {
         try {
-            release(staging);
-            release(mipView);
-            release(mipTexture);
-            release(duplication);
-            release(context);
-            release(device);
-            release(output1);
-            release(adapter);
+            releaseLogged("staging", staging);
+            releaseLogged("vue mipmaps", mipView);
+            releaseLogged("texture mipmaps", mipTexture);
+            releaseLogged("duplication", duplication);
+            releaseLogged("contexte", context);
+            releaseLogged("device", device);
+            releaseLogged("sortie", output1);
+            releaseLogged("adaptateur", adapter);
+            LOG.log(System.Logger.Level.INFO, "Capture DXGI libérée");
         } catch (RuntimeException | Error e) {
             LOG.log(System.Logger.Level.WARNING, "Libération DXGI incomplète : {0}", e.getMessage());
         } finally {

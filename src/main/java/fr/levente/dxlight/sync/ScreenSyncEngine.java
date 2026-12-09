@@ -72,6 +72,10 @@ public final class ScreenSyncEngine implements AutoCloseable {
         sendThread.interrupt();
         join(captureThread);
         join(sendThread);
+        if (captureThread.isAlive() || sendThread.isAlive()) {
+            LOG.log(System.Logger.Level.WARNING, "Un fil de synchro ne s''est pas arrêté dans le délai (capture : {0}, envoi : {1})",
+                    captureThread.isAlive(), sendThread.isAlive());
+        }
         LOG.log(System.Logger.Level.INFO, "Synchro écran arrêtée");
     }
 
@@ -233,9 +237,9 @@ public final class ScreenSyncEngine implements AutoCloseable {
         }
     }
 
+    /** Arrête la synchro. La capture d'écran n'est pas fermée : elle appartient à l'appelant. */
     @Override
     public void close() {
         stop();
-        sampler.close();
     }
 }

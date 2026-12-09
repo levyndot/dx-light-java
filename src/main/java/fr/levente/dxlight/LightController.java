@@ -7,6 +7,7 @@ import fr.levente.dxlight.config.ConfigStore;
 import fr.levente.dxlight.device.DxLightDevice;
 import fr.levente.dxlight.protocol.DeviceInfo;
 import fr.levente.dxlight.protocol.LedSegment;
+import fr.levente.dxlight.sync.CaptureMode;
 import fr.levente.dxlight.sync.LedLayout;
 import fr.levente.dxlight.sync.LedZone;
 import fr.levente.dxlight.sync.RobotScreenSampler;
@@ -40,6 +41,10 @@ public final class LightController implements AutoCloseable {
     private AppConfig config;
     private DxLightDevice device;
     private ScreenSyncEngine engine;
+    /** Capture d'écran conservée d'une synchro à l'autre : la recréer (surtout en DXGI) est coûteux et fragile. */
+    private ScreenSampler sampler;
+    private int samplerDisplay;
+    private CaptureMode samplerMode;
     private Mode mode;
 
     public LightController(ConfigStore store, Supplier<DxLightDevice> connector) {
@@ -136,9 +141,7 @@ public final class LightController implements AutoCloseable {
                 // Comme le logiciel d'origine : une commande de couleur (0x86) avant le flux de synchro,
                 // ce qui sort la lampe d'un éventuel état "éteint" laissé par une commande 0x97.
                 device.setColor(Rgb.BLACK, lamps);
-                RobotScreenSampler.describeDisplays().forEach(d -> LOG.log(System.Logger.Level.INFO, d));
-                ScreenSampler sampler = ScreenSampler.forDisplay(config.displayIndex(), config.captureMode());
-                engine = new ScreenSyncEngine(sampler, config.layout(),
+                engine = new ScreenSyncEngine(obtainSampler(), config.layout(),
                         config.smoothing(), processor, config.fps(), device::sendSyncFrame);
                 engine.start();
             }
@@ -205,10 +208,32 @@ public final class LightController implements AutoCloseable {
         }
     }
 
+    /** Réutilise la capture existante si l'écran et la méthode n'ont pas changé. */
+    private ScreenSampler obtainSampler() {
+        if (sampler != null && samplerDisplay == config.displayIndex() && samplerMode == config.captureMode()) {
+            return sampler;
+        }
+        closeSampler();
+        RobotScreenSampler.describeDisplays().forEach(d -> LOG.log(System.Logger.Level.INFO, d));
+        sampler = ScreenSampler.forDisplay(config.displayIndex(), config.captureMode());
+        samplerDisplay = config.displayIndex();
+        samplerMode = config.captureMode();
+        return sampler;
+    }
+
+    private void closeSampler() {
+        if (sampler != null) {
+            LOG.log(System.Logger.Level.INFO, "Fermeture de la capture d'écran");
+            sampler.close();
+            sampler = null;
+        }
+    }
+
     @Override
     public synchronized void close() {
         watchdog.shutdownNow();
         stopEngine();
+        closeSampler();
         if (device != null) {
             try {
                 device.setColor(Rgb.BLACK, config.layout().ledCount());
