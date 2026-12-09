@@ -6,7 +6,7 @@
 
     <groupId>fr.levente</groupId>
     <artifactId>dx-light-java</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <packaging>jar</packaging>
 
     <name>DX Light Java</name>
