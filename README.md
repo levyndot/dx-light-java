@@ -219,3 +219,11 @@ La réponse de la lampe reprend l'en-tête `RB` et le même id message (octet 3)
 ## Mention
 
 Implémentation indépendante, écrite à partir du protocole observé pour assurer l'interopérabilité avec la lampe. Aucun code du logiciel d'origine n'est repris.
+
+DX Light et Robobloq sont des marques de leurs propriétaires respectifs ; ce projet n'est ni affilié à ces sociétés ni approuvé par elles.
+
+## Licence
+
+Distribué sous licence [MIT](LICENSE) : vous pouvez utiliser, modifier, forker et redistribuer ce code, y compris dans un projet commercial, à condition de conserver la mention de copyright et le texte de la licence. Le logiciel est fourni sans garantie.
+
+Les contributions (issues, pull requests) sont les bienvenues.

@@ -12,6 +12,14 @@
     <name>DX Light Java</name>
     <description>Pilote Java indépendant pour le rétroéclairage USB HID "pc_sync_backlight" (DX Light / Robobloq)</description>
 
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/licenses/MIT</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
