@@ -2,6 +2,7 @@ package fr.levente.dxlight.config;
 
 import fr.levente.dxlight.color.Rgb;
 import fr.levente.dxlight.color.WireOrder;
+import fr.levente.dxlight.sync.CaptureMode;
 import fr.levente.dxlight.sync.LedLayout;
 
 import java.io.IOException;
@@ -62,6 +63,7 @@ public final class ConfigStore {
                          layout.direction : CLOCKWISE | COUNTER_CLOCKWISE (vu de face)
                          layout.offset    : décalage en LED si le ruban ne commence pas pile au coin
                          sync.display     : -1 = écran principal de Windows, sinon index (voir dx-light0.log)
+                         sync.capture     : AUTO (DXGI puis GDI puis Robot) | DXGI | GDI | ROBOT
                          layout.depth     : profondeur de la zone capturée (fraction de l'écran, 0.05 à 0.5)
                          color.blackThreshold : sous ce niveau (canal le plus fort, 0-255) la LED s'éteint
                          color.darkFade   : plage au-dessus du seuil où la LED remonte progressivement
@@ -90,6 +92,7 @@ public final class ConfigStore {
         return new AppConfig(
                 layout,
                 intOf(p, "sync.display", d.displayIndex()),
+                enumOf(p, "sync.capture", CaptureMode.class, d.captureMode()),
                 intOf(p, "sync.fps", d.fps()),
                 doubleOf(p, "sync.smoothing", d.smoothing()),
                 doubleOf(p, "color.brightness", d.brightness()),
@@ -115,6 +118,7 @@ public final class ConfigStore {
         p.setProperty("layout.offset", String.valueOf(l.offset()));
         p.setProperty("layout.depth", String.valueOf(l.depth()));
         p.setProperty("sync.display", String.valueOf(c.displayIndex()));
+        p.setProperty("sync.capture", c.captureMode().name());
         p.setProperty("sync.fps", String.valueOf(c.fps()));
         p.setProperty("sync.smoothing", String.valueOf(c.smoothing()));
         p.setProperty("color.brightness", String.valueOf(c.brightness()));

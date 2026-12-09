@@ -64,7 +64,8 @@ Fichier : `%APPDATA%\dx-light-java\config.properties` (créé au premier lanceme
 | `layout.direction` | `CLOCKWISE` | sens de pose, vu de face |
 | `layout.offset` | 0 | décalage si le ruban ne commence pas pile au coin |
 | `layout.depth` | 0.12 | profondeur de la zone d'écran analysée par LED |
-| `sync.display` | 0 | index de l'écran à suivre |
+| `sync.display` | -1 | écran à suivre (-1 = écran principal, sinon index listé dans le log) |
+| `sync.capture` | `AUTO` | méthode de capture : `AUTO` (DXGI, puis GDI, puis Robot), `DXGI`, `GDI`, `ROBOT` |
 | `sync.fps` | 30 | images par seconde |
 | `sync.smoothing` | 0.3 | inertie des transitions (0 = instantané, 0.9 = très doux) |
 | `color.brightness` | 1.0 | luminosité logicielle |
@@ -132,7 +133,7 @@ La réponse de la lampe reprend l'en-tête `RB` et le même id message (octet 3)
 
 ## Limites connues / pistes d'évolution
 
-- La capture d'écran utilise `java.awt.Robot` : les jeux en plein écran exclusif et les vidéos protégées par DRM peuvent apparaître noirs. Une capture **DXGI Desktop Duplication** (via JNA) lèverait cette limite et réduirait la charge CPU.
+- Capture d'écran : **DXGI Desktop Duplication** par défaut (réduction de l'image sur la carte graphique, seule une vignette ~240×135 est lue). Repli automatique sur GDI (~70 ms par image en 4K) puis `java.awt.Robot`. Les vidéos protégées par DRM peuvent apparaître noires. Les écrans pivotés ne sont pas gérés par DXGI (repli sur GDI).
 - Le bord bas capte la barre des tâches : on pourrait l'ignorer ou la masquer.
 - Les effets intégrés (0x85) sont exposés tels quels (`setEffect(type, index)`) ; leur catalogue reste à explorer.
 - Pas encore de lancement automatique au démarrage de Windows (un raccourci vers `dx-light.bat` dans `shell:startup` suffit en attendant).

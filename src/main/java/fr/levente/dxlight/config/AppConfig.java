@@ -3,6 +3,7 @@ package fr.levente.dxlight.config;
 import fr.levente.dxlight.color.ColorProcessor;
 import fr.levente.dxlight.color.Rgb;
 import fr.levente.dxlight.color.WireOrder;
+import fr.levente.dxlight.sync.CaptureMode;
 import fr.levente.dxlight.sync.LedLayout;
 
 /**
@@ -11,6 +12,7 @@ import fr.levente.dxlight.sync.LedLayout;
 public record AppConfig(
         LedLayout layout,
         int displayIndex,
+        CaptureMode captureMode,
         int fps,
         double smoothing,
         double brightness,
@@ -25,16 +27,17 @@ public record AppConfig(
 
     public enum StartupMode { SYNC, STATIC, OFF }
 
+
     /** {@code sync.display=-1} : suivre l'écran principal de Windows. */
     public static final int PRIMARY_DISPLAY = -1;
 
     public AppConfig withDisplayIndex(int index) {
-        return new AppConfig(layout, index, fps, smoothing, brightness, saturation, blackThreshold,
+        return new AppConfig(layout, index, captureMode, fps, smoothing, brightness, saturation, blackThreshold,
                 darkFade, gamma, powerLimit, wireOrder, staticColor, startupMode);
     }
 
     public static AppConfig defaults() {
-        return new AppConfig(LedLayout.defaultFor27Inch(), PRIMARY_DISPLAY, 30, 0.3, 1.0, 1.2, 15, 30, 2.2, true,
+        return new AppConfig(LedLayout.defaultFor27Inch(), PRIMARY_DISPLAY, CaptureMode.AUTO, 30, 0.3, 1.0, 1.2, 15, 30, 2.2, true,
                 WireOrder.RGB, Rgb.fromHex("#0000FF"), StartupMode.SYNC);
     }
 
@@ -51,17 +54,17 @@ public record AppConfig(
     }
 
     public AppConfig withStaticColor(Rgb color) {
-        return new AppConfig(layout, displayIndex, fps, smoothing, brightness, saturation, blackThreshold,
+        return new AppConfig(layout, displayIndex, captureMode, fps, smoothing, brightness, saturation, blackThreshold,
                 darkFade, gamma, powerLimit, wireOrder, color, startupMode);
     }
 
     public AppConfig withBrightness(double value) {
-        return new AppConfig(layout, displayIndex, fps, smoothing, value, saturation, blackThreshold,
+        return new AppConfig(layout, displayIndex, captureMode, fps, smoothing, value, saturation, blackThreshold,
                 darkFade, gamma, powerLimit, wireOrder, staticColor, startupMode);
     }
 
     public AppConfig withStartupMode(StartupMode mode) {
-        return new AppConfig(layout, displayIndex, fps, smoothing, brightness, saturation, blackThreshold,
+        return new AppConfig(layout, displayIndex, captureMode, fps, smoothing, brightness, saturation, blackThreshold,
                 darkFade, gamma, powerLimit, wireOrder, staticColor, mode);
     }
 }

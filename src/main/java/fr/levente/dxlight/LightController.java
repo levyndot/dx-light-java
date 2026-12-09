@@ -137,7 +137,7 @@ public final class LightController implements AutoCloseable {
                 // ce qui sort la lampe d'un éventuel état "éteint" laissé par une commande 0x97.
                 device.setColor(Rgb.BLACK, lamps);
                 RobotScreenSampler.describeDisplays().forEach(d -> LOG.log(System.Logger.Level.INFO, d));
-                ScreenSampler sampler = ScreenSampler.forDisplay(config.displayIndex());
+                ScreenSampler sampler = ScreenSampler.forDisplay(config.displayIndex(), config.captureMode());
                 engine = new ScreenSyncEngine(sampler, config.layout(),
                         config.smoothing(), processor, config.fps(), device::sendSyncFrame);
                 engine.start();
