@@ -58,6 +58,19 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- Icône de l'application : aussi utilisée par le raccourci du dossier Démarrage. -->
+            <resource>
+                <directory>src/packaging</directory>
+                <includes>
+                    <include>dx-light.ico</include>
+                </includes>
+                <targetPath>fr/levente/dxlight</targetPath>
+            </resource>
+        </resources>
         <finalName>dx-light</finalName>
         <plugins>
             <plugin>

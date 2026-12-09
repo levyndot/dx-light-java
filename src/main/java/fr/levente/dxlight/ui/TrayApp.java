@@ -5,6 +5,7 @@ import fr.levente.dxlight.color.Rgb;
 import fr.levente.dxlight.config.AppConfig;
 import fr.levente.dxlight.config.ConfigStore;
 import fr.levente.dxlight.sync.RobotScreenSampler;
+import fr.levente.dxlight.system.Autostart;
 
 import javax.swing.JColorChooser;
 import javax.swing.JOptionPane;
@@ -35,18 +36,22 @@ public final class TrayApp {
 
     private final LightController controller;
     private final ConfigStore store;
+    private final Autostart autostart;
     private final URI interfaceUrl;
     private final Runnable shutdown;
     private final CheckboxMenuItem syncItem = new CheckboxMenuItem("Synchro écran");
+    private final CheckboxMenuItem autostartItem = new CheckboxMenuItem("Démarrer avec Windows");
     private TrayIcon trayIcon;
 
     /**
      * @param interfaceUrl adresse de l'interface web (ouverte par double-clic sur l'icône)
      * @param shutdown     arrêt complet de l'application (serveur, lampe)
      */
-    public TrayApp(LightController controller, ConfigStore store, URI interfaceUrl, Runnable shutdown) {
+    public TrayApp(LightController controller, ConfigStore store, Autostart autostart, URI interfaceUrl,
+                   Runnable shutdown) {
         this.controller = controller;
         this.store = store;
+        this.autostart = autostart;
         this.interfaceUrl = interfaceUrl;
         this.shutdown = shutdown;
     }
@@ -58,6 +63,12 @@ public final class TrayApp {
         trayIcon = new TrayIcon(createIcon(), "DX Light Java", buildMenu());
         trayIcon.setImageAutoSize(true);
         trayIcon.addActionListener(e -> openInterface());
+        trayIcon.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                refresh(); // coches à jour si l'interface web a changé quelque chose entre-temps
+            }
+        });
         SystemTray.getSystemTray().add(trayIcon);
         refresh();
         if (!store.warnings().isEmpty()) {
@@ -99,6 +110,9 @@ public final class TrayApp {
         menu.add(item("Ouvrir la configuration", this::openConfig));
         menu.add(item("Recharger la configuration", this::reloadConfig));
         menu.add(item("Retenir ce mode au démarrage", controller::rememberCurrentModeAtStartup));
+        autostartItem.setEnabled(autostart.isSupported());
+        autostartItem.addItemListener(e -> runSafely(() -> autostart.setEnabled(autostartItem.getState())));
+        menu.add(autostartItem);
         menu.add(item("Informations lampe", this::showInfo));
         menu.addSeparator();
         menu.add(item("Quitter", this::quit));
@@ -202,6 +216,7 @@ public final class TrayApp {
 
     private void refresh() {
         syncItem.setState(controller.mode() == LightController.Mode.SYNC);
+        autostartItem.setState(isAutostartEnabled());
         if (trayIcon != null) {
             trayIcon.setToolTip("DX Light Java – " + switch (controller.mode()) {
                 case SYNC -> "synchro écran";
@@ -210,6 +225,15 @@ public final class TrayApp {
                 case LAYOUT_TEST -> "test de disposition";
                 case DAYLIGHT -> "lumière du jour";
             });
+        }
+    }
+
+    /** L'état peut aussi changer depuis l'interface web ou le Gestionnaire des tâches : on relit le registre. */
+    private boolean isAutostartEnabled() {
+        try {
+            return autostart.isEnabled();
+        } catch (IllegalStateException e) {
+            return false;
         }
     }
 

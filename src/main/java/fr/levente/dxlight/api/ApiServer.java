@@ -10,6 +10,7 @@ import fr.levente.dxlight.daylight.SunCalculator;
 import fr.levente.dxlight.protocol.DeviceInfo;
 import fr.levente.dxlight.sync.LedZone;
 import fr.levente.dxlight.sync.RobotScreenSampler;
+import fr.levente.dxlight.system.Autostart;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -53,6 +54,8 @@ import java.util.concurrent.Executors;
  * POST /api/daylight/preview       aperçu de la journée en 24 s
  * GET  /api/leds                   couleurs actuelles des LED
  * GET  /api/leds/stream            idem en flux continu (Server-Sent Events, 10 images/s)
+ * GET  /api/autostart              démarrage avec Windows : {supported, enabled, command}
+ * PUT  /api/autostart   {enabled}  active ou désactive le démarrage avec Windows
  * GET  /api/logs?lines=            fin du journal
  * POST /api/quit                   quitte l'application
  * </pre>
@@ -67,6 +70,7 @@ public final class ApiServer implements AutoCloseable {
 
     private final LightController controller;
     private final ConfigStore store;
+    private final Autostart autostart;
     private final Path logFile;
     private final Runnable onQuit;
     private final int port;
@@ -74,10 +78,12 @@ public final class ApiServer implements AutoCloseable {
     private final ExecutorService executor = Executors.newCachedThreadPool(
             Thread.ofPlatform().daemon().name("dxlight-http-", 0).factory());
 
-    public ApiServer(LightController controller, ConfigStore store, Path logFile, int port, Runnable onQuit)
+    public ApiServer(LightController controller, ConfigStore store, Autostart autostart, Path logFile, int port,
+                     Runnable onQuit)
             throws IOException {
         this.controller = controller;
         this.store = store;
+        this.autostart = autostart;
         this.logFile = logFile;
         this.onQuit = onQuit;
         this.server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
@@ -168,6 +174,18 @@ public final class ApiServer implements AutoCloseable {
             }
             case "GET /api/leds" -> sendJson(ex, 200, ledsAsHex());
             case "GET /api/leds/stream" -> streamLeds(ex);
+            case "GET /api/autostart" -> sendJson(ex, 200, autostart());
+            case "PUT /api/autostart" -> {
+                if (!(body(ex).get("enabled") instanceof Boolean enabled)) {
+                    throw new IllegalArgumentException("enabled : true ou false attendu");
+                }
+                try {
+                    autostart.setEnabled(enabled);
+                } catch (IllegalStateException e) {
+                    throw new IllegalArgumentException(e.getMessage(), e);
+                }
+                sendJson(ex, 200, autostart());
+            }
             case "GET /api/logs" -> sendJson(ex, 200, logs(query(ex)));
             case "POST /api/quit" -> {
                 sendJson(ex, 200, Map.of("quitting", true));
@@ -192,6 +210,14 @@ public final class ApiServer implements AutoCloseable {
         s.put("configFile", store.file().toString());
         s.put("warnings", store.warnings());
         return s;
+    }
+
+    private Map<String, Object> autostart() {
+        Map<String, Object> a = new LinkedHashMap<>();
+        a.put("supported", autostart.isSupported());
+        a.put("enabled", autostart.isEnabled());
+        a.put("command", autostart.command().orElse(null));
+        return a;
     }
 
     private static List<Object> displays() {

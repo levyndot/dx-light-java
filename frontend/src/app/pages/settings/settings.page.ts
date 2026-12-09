@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 
 import { ApiService } from '../../core/api.service';
 import { LightStore, errorMessage } from '../../core/light.store';
-import { StartupMode } from '../../core/models';
+import { AutostartState, StartupMode } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 
 /** Démarrage, fichier de configuration brut, journal et arrêt de l'application. */
@@ -31,8 +31,11 @@ export class SettingsPage {
   protected readonly logFile = signal('');
   protected readonly autoRefresh = signal(false);
   protected readonly quitting = signal(false);
+  protected readonly autostart = signal<AutostartState | null>(null);
+  protected readonly autostartBusy = signal(false);
 
   constructor() {
+    this.loadAutostart();
     this.loadRaw();
     this.loadLogs();
     const timer = setInterval(() => this.autoRefresh() && this.loadLogs(), 3000);
@@ -44,6 +47,31 @@ export class SettingsPage {
     this.store.update((c) => ({ ...c, startupMode: mode }));
     this.toasts.success('Mode de démarrage enregistré');
     setTimeout(() => this.loadRaw(), 800);
+  }
+
+  protected loadAutostart(): void {
+    this.api.autostart().subscribe({
+      next: (state) => this.autostart.set(state),
+      error: (error) => this.toasts.error(errorMessage(error)),
+    });
+  }
+
+  protected toggleAutostart(event: Event): void {
+    const checkbox = event.target as HTMLInputElement;
+    const enabled = checkbox.checked;
+    this.autostartBusy.set(true);
+    this.api.setAutostart(enabled).subscribe({
+      next: (state) => {
+        this.autostart.set(state);
+        this.autostartBusy.set(false);
+        this.toasts.success(state.enabled ? 'DX Light Java démarrera avec Windows' : 'Démarrage avec Windows désactivé');
+      },
+      error: (error) => {
+        checkbox.checked = !enabled;
+        this.autostartBusy.set(false);
+        this.toasts.error(errorMessage(error));
+      },
+    });
   }
 
   protected loadRaw(): void {

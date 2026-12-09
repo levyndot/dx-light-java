@@ -6,6 +6,7 @@ import fr.levente.dxlight.config.ConfigStore;
 import fr.levente.dxlight.device.DxLightDevice;
 import fr.levente.dxlight.protocol.DeviceInfo;
 import fr.levente.dxlight.protocol.LedSegment;
+import fr.levente.dxlight.system.Autostart;
 import fr.levente.dxlight.ui.TrayApp;
 
 import java.util.ArrayList;
@@ -62,6 +63,12 @@ public final class DxLightApp {
     private static void runTray(ConfigStore store, boolean openInterface) throws Exception {
         LightController controller = new LightController(store, DxLightDevice::connect);
         controller.start();
+        Autostart autostart = Autostart.forCurrentPlatform(store.file().getParent());
+        try {
+            autostart.refreshIfMoved();
+        } catch (IllegalStateException e) {
+            System.getLogger(DxLightApp.class.getName()).log(System.Logger.Level.WARNING, e.getMessage());
+        }
 
         TrayApp[] tray = new TrayApp[1];
         ApiServer[] api = new ApiServer[1];
@@ -77,7 +84,7 @@ public final class DxLightApp {
         };
         int port = Integer.getInteger("dxlight.port", ApiServer.DEFAULT_PORT);
         try {
-            api[0] = new ApiServer(controller, store, logFile(store), port, shutdown);
+            api[0] = new ApiServer(controller, store, autostart, logFile(store), port, shutdown);
             api[0].start();
         } catch (java.net.BindException e) {
             // Une autre instance tourne déjà : on lui laisse la place et on ouvre son interface.
@@ -86,7 +93,7 @@ public final class DxLightApp {
             controller.close();
             System.exit(0);
         }
-        tray[0] = new TrayApp(controller, store, api[0].url(), shutdown);
+        tray[0] = new TrayApp(controller, store, autostart, api[0].url(), shutdown);
         tray[0].show();
         if (openInterface) {
             tray[0].openInterface();

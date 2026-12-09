@@ -20,10 +20,32 @@
           </select>
         </label>
       }
-      <p class="hint">
-        Pour lancer DX Light Java avec Windows sans ouvrir cette page, placez un raccourci vers
-        <code>dx-light.bat --no-ui</code> dans le dossier <code>shell:startup</code>.
-      </p>
+      @if (autostart(); as a) {
+        <label class="switch autostart" [class.disabled]="!a.supported">
+          <input
+            type="checkbox"
+            [checked]="a.enabled"
+            [disabled]="!a.supported || autostartBusy()"
+            (change)="toggleAutostart($event)"
+          />
+          Démarrer avec Windows
+        </label>
+        @if (a.supported) {
+          <p class="hint">
+            À l'ouverture de session, la bande s'allume dans le mode ci-dessus, sans ouvrir cette page.
+            Un raccourci « DX Light Java » est placé dans le dossier Démarrage ; il apparaît sous ce nom dans le
+            Gestionnaire des tâches, onglet « Applications de démarrage ».
+          </p>
+          @if (a.command) {
+            <p class="hint command">Commande : <code>{{ a.command }}</code></p>
+          }
+        } @else {
+          <p class="hint">
+            Indisponible : l'application doit être lancée sous Windows, depuis <code>dx-light.bat</code> ou l'exe
+            (pas depuis l'IDE).
+          </p>
+        }
+      }
     </section>
 
     <section class="card">

@@ -38,9 +38,13 @@ package-exe.bat
 
 Produit `target\dist\DX Light Java\DX Light Java.exe`, avec son propre Java embarqué (~60 Mo). Le dossier `DX Light Java` peut être copié où vous voulez.
 
+L'exe n'est pas signé : sur un poste protégé (AppLocker, règles Defender, Contrôle intelligent des applications), Windows peut refuser de le lancer avec le message « Windows ne parvient pas à accéder au périphérique, au chemin d'accès ou au fichier spécifié ». Utilisez alors `DX Light Java.bat`, placé à côté : il lance la même application avec le `javaw.exe` embarqué, signé par l'éditeur du JDK.
+
 ## Utilisation
 
 Lancez `dx-light.bat` (ou l'exe) : l'icône apparaît dans la zone de notification et **l'interface s'ouvre dans le navigateur** (`http://localhost:7979`). Un double-clic sur l'icône la rouvre.
+
+**Démarrer avec Windows** : case à cocher dans l'écran Configuration et dans le menu de l'icône. L'application crée un raccourci « DX Light Java » (avec son icône) dans le dossier Démarrage de l'utilisateur (`shell:startup`, sans droits administrateur) ; elle sera relancée à l'ouverture de session avec `--no-ui`, dans le mode de démarrage choisi. Le raccourci apparaît sous ce nom dans le Gestionnaire des tâches (onglet « Applications de démarrage ») ; si vous le désactivez là, l'interface l'affiche comme désactivé. Le raccourci est réécrit à chaque lancement : il suit l'application si elle change d'emplacement. Une ancienne entrée de la clé `Run` (première version de l'option) est convertie automatiquement.
 
 | Écran | Contenu |
 |---|---|
@@ -53,7 +57,7 @@ Lancez `dx-light.bat` (ou l'exe) : l'icône apparaît dans la zone de notificati
 Options de lancement :
 
 ```bat
-dx-light.bat --no-ui      & REM icône seule (démarrage avec Windows : raccourci dans shell:startup)
+dx-light.bat --no-ui      & REM icône seule, sans ouvrir le navigateur (utilisé par le démarrage avec Windows)
 dx-light.bat info         & REM informations de la lampe
 dx-light.bat color #FF8800
 dx-light.bat off
@@ -77,6 +81,7 @@ L'interface s'appuie sur une API locale (serveur HTTP du JDK, aucune dépendance
 | `GET /api/leds/stream` | couleurs des LED en direct (Server-Sent Events) |
 | `GET /api/sun?lat=&lon=&date=` | lever, midi solaire, coucher |
 | `POST /api/daylight/preview` | aperçu de la journée en 24 s |
+| `GET` / `PUT /api/autostart` | démarrage avec Windows (`{enabled}`) |
 | `GET /api/logs`, `GET /api/displays`, `GET /api/layout`, `POST /api/quit` | journal, écrans, positions des LED, arrêt |
 
 Sécurité : écoute uniquement sur `127.0.0.1`, refus des requêtes dont l'en-tête `Host` n'est pas local, et en-tête `X-DxLight: 1` obligatoire pour toute modification (un site web tiers ne peut pas l'ajouter).
@@ -210,7 +215,6 @@ La réponse de la lampe reprend l'en-tête `RB` et le même id message (octet 3)
 - Capture d'écran : **DXGI Desktop Duplication** par défaut (réduction de l'image sur la carte graphique, seule une vignette ~240×135 est lue). Repli automatique sur GDI (~70 ms par image en 4K) puis `java.awt.Robot`. Les vidéos protégées par DRM peuvent apparaître noires. Les écrans pivotés ne sont pas gérés par DXGI (repli sur GDI).
 - Le bord bas capte la barre des tâches : on pourrait l'ignorer ou la masquer.
 - Les effets intégrés (0x85) sont exposés tels quels (`setEffect(type, index)`) ; leur catalogue reste à explorer.
-- Pas encore de lancement automatique au démarrage de Windows (un raccourci vers `dx-light.bat` dans `shell:startup` suffit en attendant).
 
 ## Mention
 

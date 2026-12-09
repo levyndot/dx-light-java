@@ -101,3 +101,12 @@ export interface LogsResponse {
   file: string;
   lines: string[];
 }
+
+/** Démarrage avec Windows. */
+export interface AutostartState {
+  /** Faux si l'application tourne depuis l'IDE ou hors Windows. */
+  supported: boolean;
+  enabled: boolean;
+  /** Commande lancée par Windows à l'ouverture de session. */
+  command: string | null;
+}

@@ -2,7 +2,7 @@ import { HttpClient, HttpInterceptorFn } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { AppConfig, DisplayInfo, LedPosition, LogsResponse, Mode, Status, SunTimes } from './models';
+import { AppConfig, AutostartState, DisplayInfo, LedPosition, LogsResponse, Mode, Status, SunTimes } from './models';
 
 /**
  * Ajoute l'en-tête exigé par l'API pour toute requête qui modifie quelque chose
@@ -65,6 +65,14 @@ export class ApiService {
 
   logs(lines = 300): Observable<LogsResponse> {
     return this.http.get<LogsResponse>('/api/logs', { params: { lines } });
+  }
+
+  autostart(): Observable<AutostartState> {
+    return this.http.get<AutostartState>('/api/autostart');
+  }
+
+  setAutostart(enabled: boolean): Observable<AutostartState> {
+    return this.http.put<AutostartState>('/api/autostart', { enabled });
   }
 
   quit(): Observable<unknown> {

@@ -41,6 +41,14 @@ if errorlevel 1 (
     exit /b 1
 )
 
+REM Lanceur de secours : certains postes (AppLocker, Defender, Controle intelligent des applications)
+REM bloquent un exe non signe. Ce .bat passe par le javaw.exe embarque, signe par l'editeur du JDK.
+(
+    echo @echo off
+    echo start "" "%%~dp0runtime\bin\javaw.exe" -jar "%%~dp0app\dx-light.jar" %%*
+) > "target\dist\DX Light Java\DX Light Java.bat"
+
 echo.
 echo Termine : target\dist\DX Light Java\DX Light Java.exe
+echo Si Windows bloque l'exe : target\dist\DX Light Java\DX Light Java.bat
 endlocal
